@@ -4,21 +4,112 @@
 from __future__ import annotations
 
 import argparse
+import json
+import re
 import shutil
 import sys
-import textwrap
+import unicodedata
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "fonts"
 
 Glyph = tuple[str, ...]
-Font = dict[str, Glyph]
+VALID_INK = {"#", "*", "@", "+", "\u2588"}
 
 
-def load_font(path: Path) -> Font:
-    glyphs: Font = {}
+class Font(dict[str, Glyph]):
+    """Glyph mapping with font-specific rendering metadata."""
+
+    def __init__(
+        self,
+        glyphs: dict[str, Glyph],
+        *,
+        name: str,
+        kind: str,
+        height: int,
+        spacing: int,
+    ) -> None:
+        super().__init__(glyphs)
+        self.name = name
+        self.kind = kind
+        self.height = height
+        self.spacing = spacing
+
+    def glyph(self, character: str) -> Glyph:
+        if character in self:
+            return self[character]
+
+        return self.get(character.upper(), self["?"])
+
+    def glyph_width(self, character: str) -> int:
+        return len(self.glyph(character)[0])
+
+    def measure(self, text: str) -> int:
+        if not text:
+            return 0
+
+        return (
+            sum(self.glyph_width(char) for char in text)
+            + self.spacing * (len(text) - 1)
+        )
+
+
+def validate_glyphs(
+    glyphs: dict[str, Glyph],
+    height: int,
+    kind: str,
+) -> None:
+    if "?" not in glyphs:
+        raise ValueError("Font has no fallback glyph")
+
+    if " " not in glyphs:
+        raise ValueError("Font has no space glyph")
+
+    for character, rows in glyphs.items():
+        if len(character) != 1 or not character.isprintable():
+            raise ValueError("Invalid glyph character")
+
+        if len(rows) != height:
+            raise ValueError(
+                f"Invalid height for glyph {character!r}"
+            )
+
+        if not rows[0]:
+            raise ValueError(
+                f"Empty glyph {character!r}"
+            )
+
+        width = len(rows[0])
+
+        if any(len(row) != width for row in rows):
+            raise ValueError(
+                f"Inconsistent width for glyph {character!r}"
+            )
+
+        if kind == "bitmap":
+            if any(set(row) - {"0", "1"} for row in rows):
+                raise ValueError(
+                    f"Invalid bitmap for glyph {character!r}"
+                )
+
+        elif kind == "literal":
+            for row in rows:
+                for cell in row:
+                    if (
+                        not cell.isprintable()
+                        or unicodedata.category(cell).startswith("M")
+                        or unicodedata.east_asian_width(cell)
+                        in {"W", "F"}
+                    ):
+                        raise ValueError(
+                            f"Unsupported literal cell: {cell!r}"
+                        )
+
+
+def load_bitmap_font(path: Path) -> Font:
+    glyphs: dict[str, Glyph] = {}
 
     for number, line in enumerate(
         path.read_text(encoding="utf-8-sig").splitlines(), 1
@@ -47,12 +138,117 @@ def load_font(path: Path) -> Font:
 
         glyphs[character] = tuple(rows)
 
-    if "?" not in glyphs:
-        raise ValueError("Font has no fallback glyph")
-
     glyphs[" "] = ("00000",) * 5
 
-    return glyphs
+    validate_glyphs(glyphs, 5, "bitmap")
+
+    return Font(
+        glyphs,
+        name=path.stem,
+        kind="bitmap",
+        height=5,
+        spacing=1,
+    )
+
+
+def reject_duplicate_keys(pairs):
+    result = {}
+
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key!r}")
+
+        result[key] = value
+
+    return result
+
+
+def load_json_font(path: Path) -> Font:
+    definition = json.loads(
+        path.read_text(encoding="utf-8-sig"),
+        object_pairs_hook=reject_duplicate_keys,
+    )
+
+    if not isinstance(definition, dict):
+        raise ValueError("Invalid font definition")
+
+    name = definition.get("name")
+    kind = definition.get("format")
+    height = definition.get("height")
+    spacing = definition.get("spacing")
+    raw_glyphs = definition.get("glyphs")
+
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Invalid font name")
+
+    if kind not in ("bitmap", "literal"):
+        raise ValueError("Unsupported font format")
+
+    if type(height) is not int or height < 1:
+        raise ValueError("Invalid font height")
+
+    if type(spacing) is not int or spacing < 0:
+        raise ValueError("Invalid font spacing")
+
+    if not isinstance(raw_glyphs, dict):
+        raise ValueError("Invalid glyph mapping")
+
+    glyphs: dict[str, Glyph] = {}
+
+    for character, rows in raw_glyphs.items():
+        if not isinstance(rows, list) or not all(
+            isinstance(row, str) for row in rows
+        ):
+            raise ValueError(
+                f"Invalid rows for glyph {character!r}"
+            )
+
+        glyphs[character] = tuple(rows)
+
+    validate_glyphs(glyphs, height, kind)
+
+    return Font(
+        glyphs,
+        name=name,
+        kind=kind,
+        height=height,
+        spacing=spacing,
+    )
+
+
+def load_font(path: Path) -> Font:
+    path = Path(path)
+
+    if path.suffix.lower() == ".json":
+        return load_json_font(path)
+
+    if path.suffix.lower() == ".txt":
+        return load_bitmap_font(path)
+
+    raise ValueError("Unsupported font file type")
+
+
+def discover_fonts(directory: Path = FONT_DIR) -> dict[str, Path]:
+    fonts: dict[str, Path] = {}
+
+    for path in sorted(directory.iterdir()):
+        if not path.is_file():
+            continue
+
+        if path.suffix.lower() not in {".txt", ".json"}:
+            continue
+
+        name = path.stem
+
+        if not re.fullmatch(r"[a-zA-Z0-9_-]+", name):
+            continue
+
+        if name in fonts:
+            raise ValueError(f"Duplicate font name: {name}")
+
+        fonts[name] = path
+
+    return fonts
 
 
 def render_line(
@@ -60,27 +256,120 @@ def render_line(
     font: Font,
     ink: str = "#",
 ) -> list[str]:
-    glyphs = []
-
-    for character in text:
-        glyph = font.get(character)
-
-        if glyph is None:
-            glyph = font.get(character.upper(), font["?"])
-
-        glyphs.append(glyph)
-
+    glyphs = [font.glyph(character) for character in text]
+    separator = " " * font.spacing
     rows = []
 
-    for index in range(5):
-        row = " ".join(
-            glyph[index].replace("0", " ").replace("1", ink)
-            for glyph in glyphs
-        )
+    for index in range(font.height):
+        parts = []
 
-        rows.append(row.rstrip())
+        for glyph in glyphs:
+            row = glyph[index]
+
+            if font.kind == "bitmap":
+                row = row.replace("0", " ").replace("1", ink)
+
+            parts.append(row)
+
+        rows.append(separator.join(parts).rstrip())
 
     return rows
+
+
+def split_long_word(
+    word: str,
+    font: Font,
+    width: int,
+) -> list[str]:
+    chunks = []
+    current = ""
+
+    for character in word:
+        if font.glyph_width(character) > width:
+            raise ValueError(
+                f"Glyph {character!r} exceeds available width"
+            )
+
+        candidate = current + character
+
+        if current and font.measure(candidate) > width:
+            chunks.append(current)
+            current = character
+        else:
+            current = candidate
+
+    if current:
+        chunks.append(current)
+
+    return chunks
+
+
+def wrap_line(
+    line: str,
+    font: Font,
+    width: int,
+) -> list[str]:
+    """Wrap text while retaining significant whitespace."""
+
+    if width < 1:
+        raise ValueError("Width must be positive")
+
+    line = line.expandtabs(4).rstrip()
+
+    if not line:
+        return []
+
+    chunks = []
+    current = ""
+    pending = ""
+    first_word = True
+
+    for token in re.findall(r"\s+|\S+", line):
+        if token.isspace():
+            pending += " " * len(token)
+            continue
+
+        word = token
+
+        if font.measure(word) > width:
+            if current:
+                chunks.append(current)
+                current = ""
+
+            parts = split_long_word(word, font, width)
+            chunks.extend(parts[:-1])
+            current = parts[-1]
+
+        else:
+            if first_word:
+                indentation = pending
+
+                while indentation and (
+                    font.measure(indentation + word) > width
+                ):
+                    indentation = indentation[:-1]
+
+                current = indentation + word
+
+            elif current:
+                candidate = current + pending + word
+
+                if font.measure(candidate) <= width:
+                    current = candidate
+                else:
+                    chunks.append(current)
+                    current = word
+
+            else:
+                current = word
+
+        pending = ""
+        first_word = False
+
+    if current:
+        chunks.append(current)
+
+    return chunks
 
 
 def render(
@@ -90,16 +379,15 @@ def render(
     align: str = "left",
     ink: str = "#",
 ) -> str:
-    if width < 5:
-        raise ValueError("Width must be at least 5 columns")
+    if width < 1:
+        raise ValueError("Width must be positive")
 
     if align not in {"left", "center", "right"}:
         raise ValueError("Invalid alignment")
 
-    if ink not in {"#", "*", "@", "+", "█"}:
+    if ink not in VALID_INK:
         raise ValueError("Invalid ink character")
 
-    capacity = (width + 1) // 6
     blocks = []
 
     for line in text.splitlines():
@@ -109,20 +397,9 @@ def render(
             blocks.append("")
             continue
 
-        chunks = textwrap.wrap(
-            line,
-            width=capacity,
-            expand_tabs=False,
-            replace_whitespace=False,
-            drop_whitespace=True,
-            break_long_words=True,
-            break_on_hyphens=False,
-        )
-
-        for chunk in chunks:
+        for chunk in wrap_line(line, font, width):
             rows = render_line(chunk, font, ink)
-
-            block_width = len(chunk) * 6 - 1
+            block_width = font.measure(chunk)
 
             if align == "center":
                 padding = (width - block_width) // 2
@@ -142,6 +419,12 @@ def render(
 
 
 def main(argv: list[str] | None = None) -> int:
+    try:
+        fonts = discover_fonts()
+    except (OSError, ValueError) as error:
+        print(f"TextEngine: {error}", file=sys.stderr)
+        return 1
+
     parser = argparse.ArgumentParser(
         description="Typezero TextEngine ASCII typography renderer."
     )
@@ -154,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--font",
         default="block",
-        choices=["block"],
+        choices=sorted(fonts),
     )
 
     parser.add_argument(
@@ -171,7 +454,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser.add_argument(
         "--ink",
-        choices=["#", "*", "@", "+", "█"],
+        choices=sorted(VALID_INK),
         default="#",
     )
 
@@ -181,7 +464,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list_fonts:
-        print("block")
+        for name in sorted(fonts):
+            print(name)
         return 0
 
     try:
@@ -192,7 +476,10 @@ def main(argv: list[str] | None = None) -> int:
         else:
             parser.error("Specify --text or --file")
 
-        font = load_font(FONT_DIR / f"{args.font}.txt")
+        if args.font not in fonts:
+            raise ValueError(f"Font unavailable: {args.font}")
+
+        font = load_font(fonts[args.font])
 
         result = render(
             text,
