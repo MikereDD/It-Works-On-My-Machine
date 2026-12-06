@@ -54,7 +54,7 @@ class RendererContractTests(unittest.TestCase):
             stderr=stderr,
         )
 
-    @patch("renderer.subprocess.run")
+    @patch("renderer.run_capture")
     def test_version_probe(self, run):
         run.return_value = self.completed(stdout="0.4.0\n")
 
@@ -72,14 +72,14 @@ class RendererContractTests(unittest.TestCase):
         self.assertFalse(run.call_args.kwargs["shell"])
         self.assertTrue(run.call_args.kwargs["capture_output"])
 
-    @patch("renderer.subprocess.run")
+    @patch("renderer.run_capture")
     def test_incompatible_version(self, run):
         run.return_value = self.completed(stdout="9.9.9\n")
 
         with self.assertRaises(RendererError):
             self.renderer.verify_version()
 
-    @patch("renderer.subprocess.run")
+    @patch("renderer.run_capture")
     def test_failed_version_probe(self, run):
         run.return_value = self.completed(
             code=1,
@@ -89,7 +89,7 @@ class RendererContractTests(unittest.TestCase):
         with self.assertRaises(RendererError):
             self.renderer.verify_version()
 
-    @patch("renderer.subprocess.run")
+    @patch("renderer.run_capture")
     def test_version_probe_timeout(self, run):
         run.side_effect = subprocess.TimeoutExpired(
             cmd=["fixture"],
@@ -99,16 +99,16 @@ class RendererContractTests(unittest.TestCase):
         with self.assertRaises(RendererError):
             self.renderer.verify_version()
 
-    @patch("renderer.subprocess.run")
+    @patch("renderer.run_capture")
     def test_version_probe_os_error(self, run):
         run.side_effect = OSError("fixture failure")
 
         with self.assertRaises(RendererError):
             self.renderer.verify_version()
 
-    @patch("renderer.subprocess.run")
-    def test_exact_argument_preservation(self, run):
-        run.return_value = self.completed()
+    @patch("renderer.subprocess.Popen")
+    def test_exact_argument_preservation(self, popen):
+        popen.return_value.wait.return_value = 0
 
         message = 'Hello "world"; $HOME & | !'
 
@@ -116,7 +116,7 @@ class RendererContractTests(unittest.TestCase):
             ["--text", message, "--color", "none"]
         )
 
-        args = run.call_args.args[0]
+        args = popen.call_args.args[0]
 
         self.assertEqual(
             args,
@@ -130,73 +130,73 @@ class RendererContractTests(unittest.TestCase):
             ],
         )
 
-        self.assertFalse(run.call_args.kwargs["shell"])
+        self.assertFalse(popen.call_args.kwargs["shell"])
 
-    @patch("renderer.subprocess.run")
-    def test_terminal_streams_inherited(self, run):
-        run.return_value = self.completed()
+    @patch("renderer.subprocess.Popen")
+    def test_terminal_streams_inherited(self, popen):
+        popen.return_value.wait.return_value = 0
 
         self.renderer.render(["--text", "READY"])
 
-        kwargs = run.call_args.kwargs
+        kwargs = popen.call_args.kwargs
 
         self.assertNotIn("stdout", kwargs)
         self.assertNotIn("stderr", kwargs)
         self.assertNotIn("capture_output", kwargs)
 
-    @patch("renderer.subprocess.run")
-    def test_renderer_failure_propagates(self, run):
-        run.return_value = self.completed(code=7)
+    @patch("renderer.subprocess.Popen")
+    def test_renderer_failure_propagates(self, popen):
+        popen.return_value.wait.return_value = 7
 
         with self.assertRaises(RendererError) as error:
             self.renderer.render(["--text", "READY"])
 
         self.assertEqual(error.exception.returncode, 7)
 
-    @patch("renderer.subprocess.run")
-    def test_renderer_os_error(self, run):
-        run.side_effect = OSError("fixture failure")
+    @patch("renderer.subprocess.Popen")
+    def test_renderer_os_error(self, popen):
+        popen.side_effect = OSError("fixture failure")
 
         with self.assertRaises(RendererError):
             self.renderer.render(["--text", "READY"])
 
-    @patch("renderer.subprocess.run")
-    def test_keyboard_interrupt_propagates(self, run):
-        run.side_effect = KeyboardInterrupt
+    @patch("renderer.subprocess.Popen")
+    def test_keyboard_interrupt_propagates(self, popen):
+        popen.side_effect = KeyboardInterrupt
 
         with self.assertRaises(KeyboardInterrupt):
             self.renderer.render(["--text", "READY"])
 
-    @patch("renderer.subprocess.run")
-    def test_empty_arguments_rejected(self, run):
+    @patch("renderer.subprocess.Popen")
+    def test_empty_arguments_rejected(self, popen):
         with self.assertRaises(RendererError):
             self.renderer.render([])
 
-        run.assert_not_called()
+        popen.assert_not_called()
 
-    @patch("renderer.subprocess.run")
-    def test_invalid_argument_type_rejected(self, run):
+    @patch("renderer.subprocess.Popen")
+    def test_invalid_argument_type_rejected(self, popen):
         with self.assertRaises(RendererError):
             self.renderer.render(["--width", 80])
 
-        run.assert_not_called()
+        popen.assert_not_called()
 
-    @patch("renderer.subprocess.run")
-    def test_bare_string_rejected(self, run):
+    @patch("renderer.subprocess.Popen")
+    def test_bare_string_rejected(self, popen):
         with self.assertRaises(RendererError):
             self.renderer.render("--version")
 
-        run.assert_not_called()
+        popen.assert_not_called()
 
-    @patch("renderer.subprocess.run")
-    def test_nul_argument_rejected(self, run):
+    @patch("renderer.subprocess.Popen")
+    def test_nul_argument_rejected(self, popen):
         with self.assertRaises(RendererError):
             self.renderer.render(["--text", "a\x00b"])
 
-        run.assert_not_called()
+        popen.assert_not_called()
 
-    @patch("renderer.subprocess.run")
-    def test_paths_containing_spaces(self, run):
+    @patch("renderer.subprocess.Popen")
+    def test_paths_containing_spaces(self, popen):
         with tempfile.TemporaryDirectory(
             prefix="ede runtime "
         ) as directory:
@@ -205,14 +205,154 @@ class RendererContractTests(unittest.TestCase):
 
             renderer = Renderer(runtime)
 
-            run.return_value = self.completed()
+            popen.return_value.wait.return_value = 0
 
             renderer.render(["--text", "READY"])
 
             self.assertEqual(
-                run.call_args.args[0][1],
+                popen.call_args.args[0][1],
                 str(runtime.resolve()),
             )
+
+
+    @patch("renderer.subprocess.Popen")
+    def test_delivery_wait_uses_bounded_polling(self, popen):
+
+        process = popen.return_value
+        process.wait.return_value = 0
+
+        self.renderer.render(["--text", "READY"])
+
+        process.wait.assert_called_once_with(
+            timeout=0.1
+        )
+
+        process.kill.assert_not_called()
+
+    @patch("renderer.subprocess.Popen")
+    def test_delivery_poll_timeout_is_retried(self, popen):
+
+        process = popen.return_value
+
+        process.wait.side_effect = [
+            subprocess.TimeoutExpired(
+                cmd=["fixture"],
+                timeout=0.1,
+            ),
+            subprocess.TimeoutExpired(
+                cmd=["fixture"],
+                timeout=0.1,
+            ),
+            0,
+        ]
+
+        self.renderer.render(["--text", "READY"])
+
+        self.assertEqual(
+            process.wait.call_count,
+            3,
+        )
+
+        for invocation in process.wait.call_args_list:
+            self.assertEqual(
+                invocation.kwargs,
+                {"timeout": 0.1},
+            )
+
+        process.kill.assert_not_called()
+
+    @patch("renderer.subprocess.Popen")
+    def test_active_renderer_killed_on_interrupt(self, popen):
+
+        process = popen.return_value
+
+        process.poll.return_value = None
+
+        process.wait.side_effect = [
+            KeyboardInterrupt,
+            130,
+        ]
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.renderer.render(["--text", "READY"])
+
+        process.kill.assert_called_once_with()
+
+        self.assertEqual(
+            process.wait.call_count,
+            2,
+        )
+
+        process.wait.assert_called_with(
+            timeout=5
+        )
+
+    @patch("renderer.subprocess.Popen")
+    def test_exited_renderer_not_killed_on_interrupt(self, popen):
+
+        process = popen.return_value
+
+        process.poll.return_value = 0
+
+        process.wait.side_effect = [
+            KeyboardInterrupt,
+            0,
+        ]
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.renderer.render(["--text", "READY"])
+
+        process.kill.assert_not_called()
+
+        process.wait.assert_called_with(
+            timeout=5
+        )
+
+    @patch("renderer.subprocess.Popen")
+    def test_interrupt_after_poll_timeout(self, popen):
+
+        process = popen.return_value
+
+        process.poll.return_value = None
+
+        process.wait.side_effect = [
+            subprocess.TimeoutExpired(
+                cmd=["fixture"],
+                timeout=0.1,
+            ),
+            KeyboardInterrupt,
+            130,
+        ]
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.renderer.render(["--text", "READY"])
+
+        process.kill.assert_called_once_with()
+
+        self.assertEqual(
+            process.wait.call_count,
+            3,
+        )
+
+        process.wait.assert_called_with(
+            timeout=5
+        )
+
+    @patch("renderer.subprocess.Popen")
+    def test_failed_delivery_does_not_kill_exited_process(self, popen):
+
+        process = popen.return_value
+        process.wait.return_value = 7
+
+        with self.assertRaises(RendererError) as error:
+            self.renderer.render(["--text", "READY"])
+
+        self.assertEqual(
+            error.exception.returncode,
+            7,
+        )
+
+        process.kill.assert_not_called()
 
     def test_real_runtime_version(self):
         self.assertEqual(

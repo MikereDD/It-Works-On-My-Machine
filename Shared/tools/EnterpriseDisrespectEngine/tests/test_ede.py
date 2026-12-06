@@ -289,7 +289,7 @@ class LifecycleTests(unittest.TestCase):
 
 class ProbeTests(unittest.TestCase):
 
-    @patch("ede.subprocess.run")
+    @patch("ede.run_capture")
     def test_probe_uses_argument_list(self, run):
         run.return_value = subprocess.CompletedProcess(
             [], 0, stdout=b"", stderr=b"",
@@ -306,7 +306,7 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(args[-1], "--theme-info")
         self.assertFalse(run.call_args.kwargs["shell"])
 
-    @patch("ede.subprocess.run")
+    @patch("ede.run_capture")
     def test_probe_failure(self, run):
         run.return_value = subprocess.CompletedProcess(
             [], 2, stdout=b"", stderr=b"fixture",
@@ -315,7 +315,7 @@ class ProbeTests(unittest.TestCase):
         with self.assertRaises(RendererError):
             probe(Mock(), ["--theme-info"])
 
-    @patch("ede.subprocess.run")
+    @patch("ede.run_capture")
     def test_probe_timeout(self, run):
         run.side_effect = subprocess.TimeoutExpired(
             [], 10,

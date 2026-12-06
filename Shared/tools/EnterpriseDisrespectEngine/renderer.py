@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import time
 import sys
 from pathlib import Path
 from typing import Sequence
@@ -31,6 +32,71 @@ def resolve_runtime() -> Path:
         Path(__file__).resolve().parent.parent
         / "TextEngine"
         / "textengine.py"
+    )
+
+
+
+def run_capture(
+    command,
+    *,
+    timeout,
+    capture_output=True,
+    check=False,
+    **kwargs,
+):
+    """Capture renderer output with interruptible bounded waits."""
+
+    if not capture_output or check:
+        raise ValueError(
+            "Unsupported renderer capture policy."
+        )
+
+    deadline = time.monotonic() + timeout
+
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        **kwargs,
+    )
+
+    try:
+        while True:
+            remaining = deadline - time.monotonic()
+
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(
+                    command,
+                    timeout,
+                )
+
+            try:
+                stdout, stderr = process.communicate(
+                    timeout=min(0.1, remaining)
+                )
+                break
+
+            except subprocess.TimeoutExpired:
+                continue
+
+    except BaseException:
+        if process.poll() is None:
+            process.kill()
+
+        process.wait(timeout=5)
+
+        try:
+            process.stdout.close()
+        finally:
+            process.stderr.close()
+
+        raise
+
+    return subprocess.CompletedProcess(
+        command,
+        process.returncode,
+        stdout,
+        stderr,
     )
 
 
@@ -95,7 +161,7 @@ class Renderer:
         command = self._command(["--version"])
 
         try:
-            result = subprocess.run(
+            result = run_capture(
                 command,
                 shell=False,
                 capture_output=True,
@@ -131,19 +197,14 @@ class Renderer:
 
         return version
 
-    def render(
-        self,
-        arguments: Sequence[str],
-    ) -> None:
-        """Run TextEngine with inherited terminal streams."""
+    def render(self, arguments: Sequence[str]) -> None:
 
         command = self._command(arguments)
 
         try:
-            result = subprocess.run(
+            process = subprocess.Popen(
                 command,
                 shell=False,
-                check=False,
             )
 
         except OSError as error:
@@ -151,9 +212,27 @@ class Renderer:
                 f"Unable to execute TextEngine: {error}"
             ) from error
 
-        if result.returncode != 0:
+        try:
+
+            while True:
+
+                try:
+                    code = process.wait(timeout=0.1)
+                    break
+
+                except subprocess.TimeoutExpired:
+                    continue
+
+        except KeyboardInterrupt:
+
+            if process.poll() is None:
+                process.kill()
+
+            process.wait(timeout=5)
+            raise
+
+        if code != 0:
             raise RendererError(
-                f"TextEngine exited with status "
-                f"{result.returncode}.",
-                returncode=result.returncode,
+                f"TextEngine exited with status {code}.",
+                returncode=code,
             )

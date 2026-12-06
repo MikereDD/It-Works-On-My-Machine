@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import signal
 import subprocess
+from renderer import run_capture
 import sys
 import textwrap
 
@@ -283,7 +285,7 @@ def probe(
     environment["NO_COLOR"] = "1"
 
     try:
-        result = subprocess.run(
+        result = run_capture(
             [
                 sys.executable,
                 str(renderer.runtime),
@@ -477,4 +479,26 @@ if __name__ == "__main__":
                 errors="strict",
             )
 
-    raise SystemExit(main())
+
+    def request_cancellation(signum, frame):
+        raise KeyboardInterrupt
+
+    signal.signal(
+        signal.SIGINT,
+        request_cancellation,
+    )
+
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(
+            signal.SIGBREAK,
+            request_cancellation,
+        )
+
+    try:
+        raise SystemExit(main())
+    except KeyboardInterrupt:
+        print(
+            "EDE cancelled.",
+            file=sys.stderr,
+        )
+        raise SystemExit(130)
