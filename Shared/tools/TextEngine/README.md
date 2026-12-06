@@ -27,6 +27,10 @@ ordinary text into large terminal artwork.
 - Explicit blank line preservation.
 - Left, center and right alignment.
 - Custom bitmap drawing characters.
+- Static, row-reveal and typewriter presentation.
+- Configurable animation delay.
+- Optional ANSI terminal colors.
+- Plain, static output when redirected.
 - No third-party Python dependencies.
 
 ## Requirements
@@ -36,7 +40,7 @@ Python 3.10 or newer (proposed minimum).
 Development validation:
 
 - NETZACH: Windows, Python 3.13.14, AMD64.
-- ARAKIEL: Native ARM64 validation pending.
+- ARAKIEL: Arch Linux ARM, Python 3.14.7, aarch64 (native ARM64, 64-bit).
 
 ## Font collection
 
@@ -67,9 +71,31 @@ Run these commands from the TextEngine directory.
     python textengine.py --file examples/message.txt --font classic
     python textengine.py --text "ARAKIEL" --align center
     python textengine.py --text "[OK]: 100%" --font classic
+    python textengine.py --text "HELLO" --font classic --color cyan
+    python textengine.py --text "HELLO" --effect rows --delay 0.05 --color green
+    python textengine.py --text "HELLO" --effect typewriter --delay 0.01
 
 Input files require no special markup or configuration.
 A file containing a single word is sufficient.
+
+## Presentation
+
+`--effect` accepts `static` (default), `rows` and `typewriter`.
+`rows` reveals the rendered artwork one row at a time.
+`typewriter` reveals it one character at a time, including
+spaces and newlines.
+
+`--delay` sets the pause between rows or characters in seconds.
+The default is `0.05`. Values must be finite and nonnegative.
+A delay of `0` disables animation.
+
+`--color` accepts `none` (default), `red`, `green`, `yellow`,
+`blue`, `magenta`, `cyan` and `white`.
+
+Animation and ANSI color require terminal output. Redirected or
+piped output is always static and uncolored. Color is also disabled
+when `NO_COLOR` has a nonempty value or `TERM` is `dumb`
+(case insensitive). ANSI colors require a compatible terminal.
 
 ## Font definitions
 
@@ -110,7 +136,8 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Windows regression baseline: 66 passing tests.
+Windows AMD64 and native Linux ARM64 regression baseline:
+107 passing tests on each platform.
 
 ## Current limitations
 
@@ -118,15 +145,11 @@ Windows regression baseline: 66 passing tests.
 - Unsupported Unicode characters use the fallback glyph.
 - Unicode artwork requires compatible terminal encoding.
 - Full Unicode display-width handling is not implemented.
-- Native Linux validation remains pending.
-- Presentation effects are not yet implemented.
 - ThemeEngine and SSH MOTD integration are not yet enabled.
 
 ## Roadmap
 
-- Terminal presentation effects.
 - ThemeEngine integration.
-- Native Windows and Linux validation.
 - Optional SSH MOTD integration.
 - Enterprise Disrespect presentation mode.
 

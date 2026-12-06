@@ -11,6 +11,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from presentation import COLORS, DEFAULT_DELAY, EFFECTS, present
+
 VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "fonts"
@@ -458,6 +460,26 @@ def main(argv: list[str] | None = None) -> int:
         default="#",
     )
 
+    parser.add_argument(
+        "--effect",
+        choices=EFFECTS,
+        default="static",
+        help="Presentation effect (default: static)",
+    )
+
+    parser.add_argument(
+        "--delay",
+        type=float,
+        default=DEFAULT_DELAY,
+        help="Animation delay in seconds (default: 0.05)",
+    )
+    parser.add_argument(
+        "--color",
+        choices=COLORS,
+        default="none",
+        help="ANSI text color (default: none)",
+    )
+
     parser.add_argument("--list-fonts", action="store_true")
     parser.add_argument("--version", action="version", version=VERSION)
 
@@ -489,7 +511,12 @@ def main(argv: list[str] | None = None) -> int:
             ink=args.ink,
         )
 
-        print(result)
+        present(
+            result,
+            effect=args.effect,
+            delay=args.delay,
+            color=args.color,
+        )
         return 0
 
     except (OSError, ValueError, UnicodeError) as error:
