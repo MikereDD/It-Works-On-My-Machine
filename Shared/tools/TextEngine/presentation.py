@@ -26,6 +26,82 @@ COLORS = ("none", *ANSI_COLORS)
 ANSI_RESET = "\x1b[0m"
 
 
+BORDER_STYLES = {
+    "ascii": ("+", "+", "+", "+", "-", "|"),
+    "single": ("┌", "┐", "└", "┘", "─", "│"),
+    "double": ("╔", "╗", "╚", "╝", "═", "║"),
+    "rounded": ("╭", "╮", "╰", "╯", "─", "│"),
+}
+
+BORDERS = ("none", *BORDER_STYLES)
+DEFAULT_PADDING = 2
+
+
+def frame(
+    text: str,
+    *,
+    border: str = "none",
+    padding: int = DEFAULT_PADDING,
+    width: int | None = None,
+) -> str:
+    """Surround rendered typography with a decorative frame."""
+
+    if border not in BORDERS:
+        raise ValueError(f"Unsupported border: {border}")
+
+    if type(padding) is not int or padding < 0:
+        raise ValueError(
+            "Padding must be a nonnegative integer"
+        )
+
+    if width is not None and (
+        type(width) is not int or width < 1
+    ):
+        raise ValueError(
+            "Frame content width must be a positive integer"
+        )
+
+    if border == "none" or not text:
+        return text
+
+    top_left, top_right, bottom_left, bottom_right, horizontal, vertical = (
+        BORDER_STYLES[border]
+    )
+
+    rows = text.split("\n")
+    content_width = max(len(row) for row in rows)
+
+    if width is not None:
+        if content_width > width:
+            raise ValueError(
+                "Rendered content exceeds frame width"
+            )
+
+        content_width = width
+
+    interior_width = content_width + 2 * padding
+
+    margin = " " * padding
+    rule = horizontal * interior_width
+
+    framed = [top_left + rule + top_right]
+
+    for row in rows:
+        framed.append(
+            vertical
+            + margin
+            + row.ljust(content_width)
+            + margin
+            + vertical
+        )
+
+    framed.append(
+        bottom_left + rule + bottom_right
+    )
+
+    return "\n".join(framed)
+
+
 def color_enabled(
     stream: TextIO,
     color: str,

@@ -11,7 +11,15 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from presentation import COLORS, DEFAULT_DELAY, EFFECTS, present
+from presentation import (
+    BORDERS,
+    COLORS,
+    DEFAULT_DELAY,
+    DEFAULT_PADDING,
+    EFFECTS,
+    frame,
+    present,
+)
 
 VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent
@@ -480,6 +488,20 @@ def main(argv: list[str] | None = None) -> int:
         help="ANSI text color (default: none)",
     )
 
+    parser.add_argument(
+        "--border",
+        choices=BORDERS,
+        default="none",
+        help="Decorative border (default: none)",
+    )
+
+    parser.add_argument(
+        "--padding",
+        type=int,
+        default=DEFAULT_PADDING,
+        help="Horizontal border padding (default: 2)",
+    )
+
     parser.add_argument("--list-fonts", action="store_true")
     parser.add_argument("--version", action="version", version=VERSION)
 
@@ -503,12 +525,41 @@ def main(argv: list[str] | None = None) -> int:
 
         font = load_font(fonts[args.font])
 
+        if args.padding < 0:
+            raise ValueError(
+                "Padding must be a nonnegative integer"
+            )
+
+        content_width = args.width
+
+        if args.border != "none":
+            content_width -= 2 * args.padding + 2
+
+        if content_width < 1:
+            raise ValueError(
+                "Insufficient width for the selected border and padding"
+            )
+
         result = render(
             text,
             font,
-            width=args.width,
+            width=content_width,
             align=args.align,
             ink=args.ink,
+        )
+
+        frame_width = (
+            content_width
+            if args.border != "none"
+            and args.align in {"center", "right"}
+            else None
+        )
+
+        result = frame(
+            result,
+            border=args.border,
+            padding=args.padding,
+            width=frame_width,
         )
 
         present(

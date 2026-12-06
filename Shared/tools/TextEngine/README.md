@@ -30,6 +30,9 @@ ordinary text into large terminal artwork.
 - Static, row-reveal and typewriter presentation.
 - Configurable animation delay.
 - Optional ANSI terminal colors.
+- Four decorative border styles.
+- Configurable horizontal border padding.
+- Width-aware border alignment and wrapping.
 - Plain, static output when redirected.
 - No third-party Python dependencies.
 
@@ -97,6 +100,33 @@ piped output is always static and uncolored. Color is also disabled
 when `NO_COLOR` has a nonempty value or `TERM` is `dumb`
 (case insensitive). ANSI colors require a compatible terminal.
 
+## Decorative borders
+
+`--border` accepts `none` (default), `ascii`, `single`,
+`double` and `rounded`.
+
+`--padding` controls the horizontal space inside the
+border. The default is two spaces on each side.
+Padding must be a nonnegative integer.
+
+When a border is enabled, `--width` includes both
+the border and its padding.
+
+Left-aligned borders fit the rendered artwork.
+Center- and right-aligned borders use the requested width.
+
+Borders preserve explicit blank lines and support all
+built-in fonts, presentation effects and ANSI colors.
+
+Empty rendered content produces no border.
+
+Examples:
+
+    python textengine.py --text "HELLO" --border ascii
+    python -X utf8 textengine.py --text "ARAKIEL" --font compact --border double
+    python -X utf8 textengine.py --text "WELCOME" --border rounded --align center --width 60
+    python -X utf8 textengine.py --text "ONLINE" --border single --color green --effect rows
+
 ## Font definitions
 
 Fonts are automatically discovered in the fonts directory.
@@ -136,8 +166,11 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Windows AMD64 and native Linux ARM64 regression baseline:
-107 passing tests on each platform.
+Current Windows AMD64 regression: 143 passing tests.
+
+Previous native Linux ARM64 regression: 107 passing tests.
+Native Linux validation of the decorative border milestone
+remains pending.
 
 ## Current limitations
 
