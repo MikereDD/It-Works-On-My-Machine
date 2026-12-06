@@ -163,6 +163,7 @@ def child_environment(color_enabled: bool):
 
     changes = {
         "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONIOENCODING": "utf-8",
     }
 
     if not color_enabled:
@@ -465,4 +466,15 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    for stream in (sys.stdout, sys.stderr):
+        if (
+            stream is not None
+            and not stream.isatty()
+            and hasattr(stream, "reconfigure")
+        ):
+            stream.reconfigure(
+                encoding="utf-8",
+                errors="strict",
+            )
+
     raise SystemExit(main())
