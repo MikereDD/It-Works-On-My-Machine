@@ -1,7 +1,7 @@
 #--------------------------------------------
 # file:     ~/lib/motd.sh
 # author:   Mike Redd
-# version:  3.0
+# version:  3.1
 # desc:     Shared Arakiel SSH MOTD renderer for Bash and Zsh
 #--------------------------------------------
 
@@ -16,7 +16,7 @@
 #   Show only for SSH sessions and only once per inherited login environment.
 #   New tmux panes and nested interactive shells inherit ARAKIEL_MOTD_SHOWN.
 
-if [[ -n "${SSH_CONNECTION:-}" && -z "${ARAKIEL_MOTD_SHOWN:-}" ]]; then
+if [[ -n "${SSH_CONNECTION:-}" && -z "${ARAKIEL_MOTD_SHOWN:-}" && $- == *i* && -t 1 ]]; then
     export ARAKIEL_MOTD_SHOWN=1
 
     # Run the renderer in a subshell. This keeps colors, helper functions, and
@@ -56,6 +56,54 @@ if [[ -n "${SSH_CONNECTION:-}" && -z "${ARAKIEL_MOTD_SHOWN:-}" ]]; then
 
         MOTD_WIDTH=66
 
+        # The full MOTD needs 66 interior columns plus two borders.
+        # Avoid wrapping the fixed-width panels on smaller terminals.
+
+        motd_columns=$(command tput cols 2>/dev/null) || motd_columns=""
+
+        case "$motd_columns" in
+            ""|*[!0-9]*)
+                motd_columns=0
+                ;;
+        esac
+
+        # Suppress the MOTD when even the hostname cannot fit.
+        if (( motd_columns > 0 && motd_columns < 7 )); then
+            exit 0
+        fi
+
+        if (( motd_columns < MOTD_WIDTH + 2 )); then
+            printf '\n'
+
+            if (( motd_columns >= 18 )); then
+                printf '%b%s%b\n' \
+                    "${BOLD}${WHITE}" \
+                    "WELCOME TO ARAKIEL" "$NC"
+            else
+                printf '%b%s%b\n' \
+                    "${BOLD}${WHITE}" \
+                    "ARAKIEL" "$NC"
+            fi
+
+            if (( motd_columns >= 14 )); then
+                printf '%b%s%b\n' "$CYAN" \
+                    "Raspberry Pi 5" "$NC"
+                printf '%b%s%b\n' "$CYAN" \
+                    "Arch Linux" "$NC"
+            fi
+
+            if (( motd_columns >= 17 )); then
+                printf '%b%s%b\n' "$WHITE" \
+                    "tools - Tool menu" "$NC"
+            fi
+
+            printf '\n'
+
+            # Exit only the renderer subshell, never the login shell.
+            exit 0
+        fi
+
+
         motd_center() {
             border_color=$1
             text_color=$2
@@ -71,6 +119,77 @@ if [[ -n "${SSH_CONNECTION:-}" && -z "${ARAKIEL_MOTD_SHOWN:-}" ]]; then
                 "$border_color" "$left" "" \
                 "$text_color" "$text" \
                 "$border_color" "$right" "" "$NC"
+        }
+
+
+        # ── TextEngine welcome typography ────────────────────────────
+        # The installed runtime is independent of the development checkout.
+        # Capture and validate the complete banner before displaying it.
+        # Missing dependencies, errors and timeouts use the original heading.
+
+        motd_textengine_welcome() {
+            local te_runtime te_python te_output te_line te_count te_bright te_padding
+
+            te_runtime="$HOME/.local/share/typezero/textengine"
+            te_python="/usr/bin/python3"
+            te_count=0
+            te_bright="${UI_WHT:-$WHITE}"
+
+            [[ -x "$te_python" ]] || return 1
+            [[ -r "$te_runtime/textengine.py" ]] || return 1
+
+            command -v timeout >/dev/null 2>&1 || return 1
+
+            te_output=$(
+                PYTHONDONTWRITEBYTECODE=1 \
+                    command timeout -k 1s 2s "$te_python" \
+                    "$te_runtime/textengine.py" \
+                    --text "ARAKIEL" \
+                    --font block --ink '█' \
+                    --align center \
+                    --width "$MOTD_WIDTH" \
+                    --border none \
+                    --effect static \
+                    --delay 0 \
+                    --color none \
+                    --theme none \
+                    2>/dev/null
+            ) || return 1
+
+            [[ -n "$te_output" ]] || return 1
+
+            # Validate every row before writing anything to the terminal.
+            while IFS= read -r te_line; do
+                [[ -n "$te_line" ]] || return 1
+                [[ "$te_line" == *█* ]] || return 1
+                [[ "$te_line" != *[!█[:blank:]]* ]] || return 1
+                [[ "$te_line" != *[[:cntrl:]]* ]] || return 1
+
+                (( ${#te_line} <= MOTD_WIDTH )) || return 1
+
+                te_count=$((te_count + 1))
+            done <<< "$te_output"
+
+            (( te_count == 5 )) || return 1
+
+            motd_center "${BOLD}${MAGENTA}" "${BOLD}${WHITE}" \
+                "WELCOME TO"
+
+            motd_center "${BOLD}${MAGENTA}" "$WHITE" ""
+
+            while IFS= read -r te_line; do
+                te_padding=$(( MOTD_WIDTH - ${#te_line} ))
+
+                printf '%b│%b%b%s%*s%b│%b\n' \
+                    "${BOLD}${MAGENTA}" "$NC" \
+                    "$te_bright" "$te_line" \
+                    "$te_padding" "" \
+                    "${BOLD}${MAGENTA}" "$NC"
+            done <<< "$te_output"
+
+            motd_center "${BOLD}${MAGENTA}" "$WHITE" ""
+
+            return 0
         }
 
         motd_rule() {
@@ -235,8 +354,10 @@ if [[ -n "${SSH_CONNECTION:-}" && -z "${ARAKIEL_MOTD_SHOWN:-}" ]]; then
 
         motd_rule "${BOLD}${MAGENTA}" '┌' '─' '┐'
         printf '%b│%66s│%b\n' "${BOLD}${MAGENTA}" "" "$NC"
-        motd_center "${BOLD}${MAGENTA}" "${BOLD}${WHITE}" \
-            "WELCOME TO ARAKIEL"
+        if ! motd_textengine_welcome; then
+            motd_center "${BOLD}${MAGENTA}" "${BOLD}${WHITE}" \
+                "WELCOME TO ARAKIEL"
+        fi
         motd_center "${BOLD}${MAGENTA}" "$CYAN" \
             "Raspberry Pi 5 |  Arch Linux"
         printf '%b│%66s│%b\n' "${BOLD}${MAGENTA}" "" "$NC"
