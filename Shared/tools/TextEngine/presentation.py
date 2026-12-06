@@ -6,8 +6,12 @@ import math
 import os
 import sys
 import time
+from collections.abc import Mapping
 from datetime import datetime, timezone
+from types import MappingProxyType
 from typing import Callable, TextIO
+
+from theme import hex_to_rgb
 
 
 EFFECTS = ("static", "rows", "typewriter")
@@ -23,7 +27,38 @@ ANSI_COLORS = {
     "white": 37,
 }
 
-COLORS = ("none", *ANSI_COLORS)
+SEMANTIC_COLORS = MappingProxyType({
+    "accent": "ACCENT",
+    "accent-bright": "ACCENT_BRIGHT",
+    "success": "SUCCESS",
+    "warning": "WARNING",
+    "error": "ERROR",
+    "secondary": "SECONDARY",
+    "info": "INFO",
+    "text": "TEXT",
+    "muted": "MUTED",
+    "bright": "BRIGHT",
+})
+
+SEMANTIC_FALLBACKS = MappingProxyType({
+    "accent": "cyan",
+    "accent-bright": "cyan",
+    "success": "green",
+    "warning": "yellow",
+    "error": "red",
+    "secondary": "magenta",
+    "info": "cyan",
+    "text": "white",
+    "muted": "white",
+    "bright": "white",
+})
+
+COLORS = (
+    "none",
+    *ANSI_COLORS,
+    *SEMANTIC_COLORS,
+)
+
 ANSI_RESET = "\x1b[0m"
 
 
@@ -173,6 +208,39 @@ def format_status(
     )
 
 
+def resolve_color(
+    color: str,
+    *,
+    palette: Mapping[str, str] | None = None,
+) -> str:
+    """Resolve a standard or semantic foreground color."""
+
+    if not isinstance(color, str) or color not in COLORS:
+        raise ValueError(f"Unsupported color: {color!r}")
+
+    if color == "none":
+        return ""
+
+    if color in ANSI_COLORS:
+        return f"\x1b[{ANSI_COLORS[color]}m"
+
+    if palette is None:
+        fallback = SEMANTIC_FALLBACKS[color]
+        return f"\x1b[{ANSI_COLORS[fallback]}m"
+
+    if not isinstance(palette, Mapping):
+        raise ValueError("Theme palette must be a mapping")
+
+    role = SEMANTIC_COLORS[color]
+
+    if role not in palette:
+        raise ValueError(f"Missing semantic color: {role}")
+
+    red, green, blue = hex_to_rgb(palette[role])
+
+    return f"\x1b[38;2;{red};{green};{blue}m"
+
+
 def color_enabled(
     stream: TextIO,
     color: str,
@@ -193,6 +261,7 @@ def present(
     effect: str = "static",
     delay: float = DEFAULT_DELAY,
     color: str = "none",
+    palette: Mapping[str, str] | None = None,
     stream: TextIO | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> None:
@@ -206,8 +275,12 @@ def present(
             "Delay must be finite and nonnegative"
         )
 
-    if color not in COLORS:
-        raise ValueError(f"Unsupported color: {color}")
+    # Validate before writing anything, even when output
+    # coloring will be suppressed.
+    color_prefix = resolve_color(
+        color,
+        palette=palette,
+    )
 
     if stream is None:
         stream = sys.stdout
@@ -228,9 +301,7 @@ def present(
 
     try:
         if use_color:
-            stream.write(
-                f"\x1b[{ANSI_COLORS[color]}m"
-            )
+            stream.write(color_prefix)
             stream.flush()
 
         if not animate:

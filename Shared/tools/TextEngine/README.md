@@ -7,7 +7,7 @@ ordinary text into large terminal artwork.
 
 ## Version
 
-0.3.0 - Terminal presentation development milestone.
+0.4.0 - ThemeEngine integration development milestone.
 
 ## Features
 
@@ -363,3 +363,444 @@ Qualification:
 ThemeEngine integration, external preset definitions
 and operating system MOTD integration are not part
 of this milestone.
+
+## ThemeEngine integration
+
+TextEngine supports optional, read-only integration with the
+Typezero ThemeEngine configuration system.
+
+TextEngine does not install, activate, regenerate, modify
+or remove installed themes.
+
+Existing standalone behavior remains the default.
+
+### Theme selection
+
+| Option | Behavior |
+| --- | --- |
+| `--theme none` | Standalone ANSI mode (default) |
+| `--theme auto` | Resolve the active installed theme |
+| `--theme <id>` | Resolve a specific installed theme |
+| `--theme-info` | Inspect the active theme |
+| `--theme <id> --theme-info` | Inspect a specific theme |
+| `--theme none --theme-info` | Inspect standalone mode |
+
+Automatic selection falls back to standalone ANSI presentation
+when installed configuration is missing, unavailable or invalid.
+
+Explicit selection requires a valid installed theme.
+Invalid or unavailable explicit themes produce exit status 1.
+
+Explicit selection does not change the active system theme.
+Palettes are resolved afresh on each invocation.
+
+### Command-line examples
+
+Render an automatically themed banner:
+
+    python textengine.py --text "TYPEZERO" --preset banner --theme auto
+
+Preview Nord without activating it:
+
+    python textengine.py --text "TYPEZERO" --preset banner --theme nord
+
+Inspect the active theme:
+
+    python textengine.py --theme-info
+
+Inspect another installed theme:
+
+    python textengine.py --theme obsidian-silver --theme-info
+
+Render a UTF-8 text file:
+
+    python textengine.py --file message.txt --preset banner --theme auto
+
+Render a static MOTD banner:
+
+    python textengine.py --text "WELCOME TO ARAKIEL" --preset motd --theme auto
+
+Render timestamped status messages:
+
+    python textengine.py --text "System initialized." --status ok --theme auto --timestamp
+
+Render animated typography:
+
+    python textengine.py --text "SYSTEM ONLINE" --preset success --theme auto --effect rows --delay 0.15
+
+Use an explicit semantic color:
+
+    python textengine.py --text "READY" --theme auto --color accent-bright
+
+Preserve a standard ANSI color:
+
+    python textengine.py --text "READY" --theme auto --color cyan
+
+Disable coloring:
+
+    python textengine.py --text "READY" --theme auto --color none
+
+Operate without ThemeEngine:
+
+    python textengine.py --text "READY" --preset banner --theme none
+
+Examples assume the current working directory is
+`Shared/tools/TextEngine`.
+
+On Linux, use `python3` if `python` is unavailable.
+
+### Semantic colors
+
+| CLI color | ThemeEngine role | ANSI fallback |
+| --- | --- | --- |
+| `accent` | `ACCENT` | Cyan |
+| `accent-bright` | `ACCENT_BRIGHT` | Cyan |
+| `success` | `SUCCESS` | Green |
+| `warning` | `WARNING` | Yellow |
+| `error` | `ERROR` | Red |
+| `secondary` | `SECONDARY` | Magenta |
+| `info` | `INFO` | Cyan |
+| `text` | `TEXT` | White |
+| `muted` | `MUTED` | White |
+| `bright` | `BRIGHT` | White |
+
+Standard ANSI colors remain available:
+
+- red
+- green
+- yellow
+- blue
+- magenta
+- cyan
+- white
+- none
+
+Explicit ANSI colors retain their original meaning
+even when ThemeEngine integration is enabled.
+
+Semantic colors also work in standalone mode through
+their corresponding ANSI fallbacks.
+
+RGB foreground sequences are constructed from validated
+hexadecimal color components.
+
+The terminal background is not modified.
+
+### Theme-aware presentation presets
+
+| Preset | Standalone | Theme-aware |
+| --- | --- | --- |
+| plain | None | None |
+| banner | Cyan | Accent |
+| classic | None | None |
+| success | Green | Success |
+| warning | Yellow | Warning |
+| error | Red | Error |
+| dramatic | Magenta | Secondary |
+| motd | Cyan | Accent |
+
+Explicit color overrides take precedence.
+
+Theme integration does not modify fonts, alignment,
+borders, delays, animation effects, padding or ink.
+
+The MOTD preset remains static by default.
+
+### Theme-aware status messages
+
+| Status | Standalone | Theme-aware |
+| --- | --- | --- |
+| info | Cyan | Info |
+| ok | Green | Success |
+| warn | Yellow | Warning |
+| fail | Red | Error |
+| debug | Magenta | Secondary |
+
+Explicit color overrides take precedence.
+
+Timestamp formatting and control-character escaping
+remain unchanged.
+
+The fail status is a presentation label, not a request
+to return a failing process exit code.
+
+### Theme information
+
+The `--theme-info` command displays the resolved theme
+identifier, display name, color mode and ten semantic roles.
+
+Output is ordinary uncolored text.
+
+When no theme is specified, inspection defaults to auto.
+
+Standalone and automatic fallback modes are identified
+explicitly in the output.
+
+Theme inspection does not require an input text source.
+
+It cannot be combined with text sources, status mode,
+presentation presets, timestamp options or font/preset
+listing options.
+
+### Runtime discovery
+
+#### Windows
+
+    %LOCALAPPDATA%\Typezero\ThemeEngine
+
+Runtime layout:
+
+    ThemeEngine/
+        current-theme
+        themes/
+            <theme-id>/
+                theme.conf
+
+LOCALAPPDATA must contain a valid absolute path.
+
+#### Linux
+
+Selector location:
+
+    ${XDG_CONFIG_HOME:-$HOME/.config}/typezero/themeengine/current-theme
+
+Definition location:
+
+    ${XDG_DATA_HOME:-$HOME/.local/share}/typezero/themeengine/themes/<theme-id>/theme.conf
+
+Configuration and data roots are independently resolved.
+
+Empty, relative or control-character-containing XDG path
+values fall back to their respective default directories.
+
+Unsupported platforms fall back in automatic mode and
+reject unavailable explicit themes.
+
+### Configuration contract
+
+TextEngine reads installed definitions as inert UTF-8 data.
+
+Required fields:
+
+    THEME_ID
+    THEME_NAME
+    ACCENT
+    ACCENT_BRIGHT
+    SUCCESS
+    WARNING
+    ERROR
+    SECONDARY
+    INFO
+    TEXT
+    MUTED
+    BRIGHT
+
+Semantic colors require six-digit hexadecimal RGB values.
+
+Example:
+
+    ACCENT=#81A1C1
+
+Theme identifiers consist of lowercase ASCII letters or
+digits, optionally separated by single hyphens.
+
+The theme identifier must match its containing directory.
+
+UTF-8 BOMs, Windows line endings, comments, blank lines
+and matching outer quotation marks are supported.
+
+Duplicate keys, malformed assignments, missing required
+fields and invalid required colors are rejected.
+
+Additional configuration metadata is preserved as data.
+
+TextEngine does not execute generated palette scripts,
+including current.ps1 and current.sh.
+
+Resolved configuration paths must remain within their
+discovered runtime directories.
+
+Ordinary external symbolic links, broken links and
+circular links are rejected.
+
+Containment checks do not guarantee protection against
+concurrent filesystem replacement races or hostile
+runtime-root ownership.
+
+### Python integration
+
+Consumers can use TextEngine without spawning a CLI process.
+
+When the TextEngine directory is on the Python module
+search path:
+
+    from theme import resolve_theme
+    from presentation import format_status, present
+
+    palette = resolve_theme("auto")
+
+    present(
+        format_status(
+            "System initialized.",
+            level="ok",
+            timestamp=True,
+        ),
+        color="success",
+        palette=palette,
+    )
+
+Render typography using the existing font API:
+
+    from textengine import discover_fonts, load_font, render
+    from theme import resolve_theme
+    from presentation import frame, present
+
+    fonts = discover_fonts()
+    font = load_font(fonts["compact"])
+    palette = resolve_theme("auto")
+
+    art = render(
+        "TYPEZERO",
+        font,
+        width=74,
+        align="center",
+    )
+
+    art = frame(
+        art,
+        border="double",
+        padding=2,
+        width=74,
+    )
+
+    present(
+        art,
+        color="accent",
+        palette=palette,
+        effect="rows",
+        delay=0.1,
+    )
+
+Public integration functions:
+
+| Function | Purpose |
+| --- | --- |
+| `parse_theme(source)` | Parse configuration text |
+| `load_theme(path)` | Load a validated definition |
+| `hex_to_rgb(value)` | Convert RGB components |
+| `discover_theme_roots()` | Locate runtime directories |
+| `resolve_theme(selection)` | Resolve a theme palette |
+| `resolve_color(color, palette=...)` | Resolve a foreground sequence |
+
+The first five functions are provided by theme.py.
+The final function is provided by presentation.py.
+
+Resolved palettes are independent dictionaries.
+
+Consumers may pass None as the palette to use standalone
+semantic ANSI fallbacks.
+
+### Terminal compatibility
+
+- Redirected output contains no generated ANSI colors.
+- Redirected output does not animate.
+- Nonempty NO_COLOR disables coloring.
+- TERM=dumb disables coloring.
+- Explicit color none disables coloring.
+- Empty rendered output emits no color sequences.
+- Colored presentation resets color state on interruption.
+
+Semantic RGB requires a truecolor-capable terminal.
+
+Automatic truecolor capability negotiation is not
+implemented. Standalone ANSI fallback remains available.
+
+### M4 qualification
+
+Native Windows AMD64 qualification used Python 3.13.
+
+| Test suite | Passing tests |
+| --- | ---: |
+| Original TextEngine v0.3.0 | 246 |
+| Theme parser | 38 |
+| Cross-platform resolver | 36 |
+| Resolver filesystem boundaries | 20 |
+| Semantic RGB presentation | 28 |
+| Theme-aware CLI | 35 |
+| Total automated regression | 403 |
+
+Additional Windows qualification:
+
+- 22 CLI smoke checks passed.
+- All 11 installed palettes resolved and rendered.
+- All 8 presentation presets exercised.
+- All 10 semantic foreground roles exercised.
+- All 5 status levels exercised.
+- Row and typewriter demonstrations completed.
+- All 13 inspected runtime files preserved.
+- Active Gruvbox Dark selection preserved.
+- All 20 filesystem boundary tests executed without skips.
+
+The 22 supplemental smoke checks are not part of the
+403-test automated regression count.
+
+Linux runtime discovery has been tested through isolated
+fixtures. Native Linux ARM64 qualification remains pending.
+
+Live terminal demonstrations completed successfully.
+Plain-text transcripts do not independently establish
+visual color fidelity.
+
+### Scope boundaries
+
+The ThemeEngine integration milestone does not include:
+
+- Installing or activating system themes.
+- Modifying shell profiles.
+- Modifying terminal backgrounds.
+- External presentation preset definitions.
+- Operating-system MOTD installation.
+- Automatic truecolor capability negotiation.
+
+These capabilities remain outside the current milestone.
+
+## v0.4.0 milestone
+
+ThemeEngine integration extends TextEngine with optional
+semantic RGB terminal presentation.
+
+Completed capabilities:
+
+- Read-only ThemeEngine configuration parsing.
+- Windows LOCALAPPDATA runtime discovery.
+- Linux XDG configuration and data discovery.
+- Automatic, explicit and standalone theme selection.
+- Runtime configuration containment checks.
+- Ten semantic foreground color roles.
+- Standard ANSI fallback colors.
+- 24-bit RGB foreground presentation.
+- Theme-aware presentation presets.
+- Theme-aware status messages.
+- Explicit color override precedence.
+- Theme inspection through the command line.
+- Preservation of existing standalone behavior.
+- Preservation of installed ThemeEngine configurations.
+
+Qualification:
+
+- Native Windows AMD64, Python 3.13.
+- 403 automated regression tests.
+- 22 supplemental end-to-end CLI checks.
+- All 11 installed ThemeEngine palettes exercised.
+- All 8 presentation presets exercised.
+- All 10 semantic color roles exercised.
+- All 13 inspected runtime files preserved.
+- No new third-party dependencies.
+
+The v0.4.0 milestone is a local development checkpoint.
+
+Native Linux ARM64 qualification, operating-system MOTD
+integration and Enterprise Disrespect Engine integration
+remain subsequent milestones.
+
+Automatic truecolor capability negotiation is not included.

@@ -26,9 +26,10 @@ from presentation import (
 )
 
 from presets import list_presets, resolve_preset
+from theme import REQUIRED_ROLES, resolve_theme
 
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "fonts"
 
@@ -435,6 +436,50 @@ def render(
     return "\n\n".join(blocks)
 
 
+_THEMED_PRESET_COLORS = {
+    "plain": "none",
+    "banner": "accent",
+    "classic": "none",
+    "success": "success",
+    "warning": "warning",
+    "error": "error",
+    "dramatic": "secondary",
+    "motd": "accent",
+}
+
+_THEMED_STATUS_COLORS = {
+    "info": "info",
+    "ok": "success",
+    "warn": "warning",
+    "fail": "error",
+    "debug": "secondary",
+}
+
+
+def _show_theme_info(selection: str) -> None:
+    """Display theme information without terminal escapes."""
+
+    if selection == "none":
+        print("Theme mode: standalone")
+        print("Color mode: ANSI")
+        return
+
+    palette = resolve_theme(selection)
+
+    if palette is None:
+        print("Theme mode: automatic fallback")
+        print("Color mode: ANSI")
+        return
+
+    print(f"Theme ID:   {palette['THEME_ID']}")
+    print(f"Theme name: {palette['THEME_NAME']}")
+    print("Color mode: semantic RGB")
+    print()
+
+    for role in REQUIRED_ROLES:
+        print(f"{role:<16} {palette[role]}")
+
+
 def main(argv: list[str] | None = None) -> int:
     try:
         fonts = discover_fonts()
@@ -492,7 +537,10 @@ def main(argv: list[str] | None = None) -> int:
         "--color",
         choices=COLORS,
         default=None,
-        help="ANSI text color (default: none; automatic for status)",
+        help=(
+            "ANSI or semantic text color "
+            "(default: none; automatic for status and presets)"
+        ),
     )
 
     parser.add_argument(
@@ -542,7 +590,54 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list-fonts", action="store_true")
     parser.add_argument("--version", action="version", version=VERSION)
 
+    parser.add_argument(
+        "--theme",
+        default=None,
+        metavar="MODE",
+        help=(
+            "Theme selection: none (default), auto, "
+            "or an installed theme ID"
+        ),
+    )
+
+    parser.add_argument(
+        "--theme-info",
+        action="store_true",
+        help="Inspect a theme without rendering text",
+    )
+
     args = parser.parse_args(argv)
+
+    if args.theme_info:
+        if (
+            args.text is not None
+            or args.file is not None
+            or args.status is not None
+            or args.preset is not None
+            or args.list_fonts
+            or args.list_presets
+            or args.timestamp
+            or args.utc
+        ):
+            parser.error(
+                "--theme-info cannot be combined with "
+                "text sources, status, presets, timestamps "
+                "or listing options"
+            )
+
+        try:
+            selection = (
+                args.theme
+                if args.theme is not None
+                else "auto"
+            )
+
+            _show_theme_info(selection)
+            return 0
+
+        except (OSError, ValueError, UnicodeError) as error:
+            print(f"TextEngine: {error}", file=sys.stderr)
+            return 1
 
     if args.list_presets:
         for name in list_presets():
@@ -555,6 +650,32 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
+        # Keep explicit color overrides separate from
+        # values supplied by the preset registry.
+        explicit_color = args.color is not None
+
+        selection = (
+            args.theme
+            if args.theme is not None
+            else "none"
+        )
+
+        themed = selection != "none"
+
+        palette = (
+            resolve_theme(selection)
+            if themed
+            else None
+        )
+
+        # Preserve the exact legacy presenter call when
+        # theme integration is not requested.
+        theme_options = (
+            {"palette": palette}
+            if themed
+            else {}
+        )
+
         if args.file is not None:
             text = args.file.read_text(encoding="utf-8-sig")
         elif args.text is not None:
@@ -592,6 +713,11 @@ def main(argv: list[str] | None = None) -> int:
 
             for key, value in configuration.items():
                 setattr(args, key, value)
+
+            if themed and not explicit_color:
+                args.color = _THEMED_PRESET_COLORS[
+                    args.preset or "plain"
+                ]
 
         else:
             # Status mode retains the original presentation
@@ -631,10 +757,16 @@ def main(argv: list[str] | None = None) -> int:
                 utc=args.utc,
             )
 
+            status_colors = (
+                _THEMED_STATUS_COLORS
+                if themed
+                else STATUS_COLORS
+            )
+
             status_color = (
                 args.color
-                if args.color is not None
-                else STATUS_COLORS[args.status]
+                if explicit_color
+                else status_colors[args.status]
             )
 
             present(
@@ -642,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
                 effect=args.effect,
                 delay=args.delay,
                 color=status_color,
+                **theme_options,
             )
 
             return 0
@@ -693,6 +826,7 @@ def main(argv: list[str] | None = None) -> int:
             effect=args.effect,
             delay=args.delay,
             color=args.color if args.color is not None else "none",
+            **theme_options,
         )
         return 0
 
