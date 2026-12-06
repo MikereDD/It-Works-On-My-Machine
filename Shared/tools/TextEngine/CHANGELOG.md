@@ -1,5 +1,70 @@
 # TextEngine Changelog
 
+## 0.4.0 - 2026-12-05
+
+ThemeEngine integration and cross-platform qualification.
+
+### Added
+
+- Read-only ThemeEngine configuration parsing and validation.
+- Windows LOCALAPPDATA runtime discovery.
+- Linux XDG configuration and data discovery.
+- Automatic, explicit and standalone theme selection.
+- Runtime configuration containment checks.
+- Ten semantic foreground color roles.
+- 24-bit RGB foreground presentation.
+- Theme-aware presentation presets and status messages.
+- Theme inspection through the command line.
+- Semantic ANSI fallback behavior.
+
+### Validation
+
+- Qualified implementation: 76bb545.
+- Windows AMD64, Python 3.13.14: 403/403 regression tests.
+- Linux ARM64, Python 3.14.7: 403/403 regression tests.
+- Windows supplemental CLI qualification: 22/22.
+- Linux supplemental CLI and PTY qualification: 44/44.
+- Bash interoperability: 13/13.
+- Zsh interoperability: 13/13.
+- 898 successful qualification executions across both platforms.
+- All 11 installed palettes exercised on each platform.
+- Windows runtime preservation: 13/13 inspected files.
+- Linux runtime preservation: 14/14 inspected files.
+- No new third-party dependencies.
+
+### Scope
+
+- Forgejo development milestone, not a public release.
+- Installed MOTD integration remains subsequent work.
+- Automatic truecolor capability negotiation is not included.
+
+## 0.3.0 - 2026-12-05
+
+Terminal presentation development milestone.
+
+### Added
+
+- Static, row-reveal and typewriter presentation effects.
+- Configurable animation delays.
+- Optional ANSI foreground colors.
+- Four decorative border styles.
+- Configurable border padding and width-aware alignment.
+- Five status-message levels.
+- Local and UTC timestamps.
+- Visible escaping of embedded terminal control characters.
+- Eight reusable presentation presets.
+- Explicit command-line overrides of preset settings.
+- Shared immutable ink configuration.
+
+### Validation
+
+- Windows AMD64: 246 passing regression tests.
+- Windows interactive terminal smoke qualification.
+- Earlier native Linux baseline: 107 passing tests.
+- Subsequent full Linux qualification completed under v0.4.0.
+- Milestone commit: 5be64e8.
+- No third-party Python dependencies.
+
 ## 0.2.0 - 2026-12-05
 
 Extensible typography development milestone.

@@ -7,7 +7,7 @@ ordinary text into large terminal artwork.
 
 ## Version
 
-0.4.0 - ThemeEngine integration development milestone.
+0.4.0 - Cross-platform qualified ThemeEngine integration milestone.
 
 ## Features
 
@@ -41,6 +41,12 @@ ordinary text into large terminal artwork.
 - Explicit command-line overrides of preset settings.
 - Shared immutable ink configuration.
 - Plain, static output when redirected.
+- Optional read-only ThemeEngine integration.
+- Automatic and explicit installed theme selection.
+- Ten semantic foreground color roles.
+- 24-bit RGB foreground presentation.
+- Standalone ANSI fallback behavior.
+- Theme-aware presets and status messages.
 - No third-party Python dependencies.
 
 ## Requirements
@@ -296,12 +302,14 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Current Windows AMD64 regression: 246 passing tests.
+Current native regression qualification:
 
-Previous native Linux ARM64 regression: 107 passing tests.
-Native Linux validation of the decorative border,
-status-message and presentation preset milestones
-remains pending.
+- Windows AMD64: 403 passing tests.
+- Linux ARM64: 403 passing tests.
+- Zero failures, errors or skipped tests.
+
+See the M5 cross-platform qualification section for
+supplemental CLI, PTY and shell interoperability results.
 
 ## Current limitations
 
@@ -357,7 +365,8 @@ Qualification:
 
 - Windows AMD64: 246 passing regression tests.
 - Windows interactive terminal smoke tests passed.
-- Native Linux ARM64 qualification of v0.3.0 remains pending.
+- Native Linux ARM64 qualification was pending at M3.
+  The superseding v0.4.0 implementation was qualified at M5.
 - No third-party Python dependencies.
 
 ThemeEngine integration, external preset definitions
@@ -687,7 +696,7 @@ Public integration functions:
 | --- | --- |
 | `parse_theme(source)` | Parse configuration text |
 | `load_theme(path)` | Load a validated definition |
-| `hex_to_rgb(value)` | Convert RGB components |
+| `hex_to_rgb(value)` | Convert hexadecimal RGB to integer components |
 | `discover_theme_roots()` | Locate runtime directories |
 | `resolve_theme(selection)` | Resolve a theme palette |
 | `resolve_color(color, palette=...)` | Resolve a foreground sequence |
@@ -744,8 +753,9 @@ Additional Windows qualification:
 The 22 supplemental smoke checks are not part of the
 403-test automated regression count.
 
-Linux runtime discovery has been tested through isolated
-fixtures. Native Linux ARM64 qualification remains pending.
+At M4, Linux runtime discovery was tested through isolated
+fixtures. Native Linux ARM64 qualification was subsequently
+completed at M5 against the same implementation.
 
 Live terminal demonstrations completed successfully.
 Plain-text transcripts do not independently establish
@@ -797,10 +807,145 @@ Qualification:
 - All 13 inspected runtime files preserved.
 - No new third-party dependencies.
 
-The v0.4.0 milestone is a local development checkpoint.
+The v0.4.0 milestone is a cross-platform qualified
+development checkpoint on the Forgejo development branch.
 
-Native Linux ARM64 qualification, operating-system MOTD
-integration and Enterprise Disrespect Engine integration
-remain subsequent milestones.
+Native Linux ARM64 qualification is complete.
+
+Operating-system MOTD integration and Enterprise
+Disrespect Engine integration remain subsequent milestones.
 
 Automatic truecolor capability negotiation is not included.
+
+## M5 cross-platform qualification
+
+Qualification completed against the exact v0.4.0 implementation:
+
+    76bb545b7f020aed2886a7f6a32116b1a223adea
+
+The same implementation was evaluated on both native platforms
+without platform-specific source modifications.
+
+### Native environments
+
+| Component | NETZACH | ARAKIEL |
+| --- | --- | --- |
+| Operating system | Windows | Arch Linux ARM |
+| Architecture | AMD64 | ARM64 / aarch64 |
+| Python | 3.13.14 | 3.14.7 |
+| Active theme | Gruvbox Dark | PaperColor |
+| TextEngine | 0.4.0 | 0.4.0 |
+
+### Qualification results
+
+| Qualification | Passing executions |
+| --- | ---: |
+| Windows automated regression | 403/403 |
+| Linux automated regression | 403/403 |
+| Windows supplemental CLI checks | 22/22 |
+| Linux supplemental CLI and PTY checks | 44/44 |
+| Bash interoperability | 13/13 |
+| Zsh interoperability | 13/13 |
+| Total successful qualification executions | 898/898 |
+
+The permanent automated regression suite contains 403 tests.
+It was executed independently on both native platforms.
+
+The combined accounting includes 806 successful automated
+test executions and 92 successful supplemental checks.
+
+No automated regression failures, errors or skipped tests
+were reported in the qualified runs.
+
+### Native Linux qualification
+
+- Python interpreter: /usr/bin/python3.
+- Python version: 3.14.7.
+- Native architecture: aarch64.
+- Filesystem and stdout encoding: UTF-8.
+- Forced Python UTF-8 mode: disabled.
+- Automated regression execution time: 13.037 seconds.
+- All 20 filesystem boundary tests executed without skips.
+- All 11 installed palettes resolved and rendered.
+- All 8 presentation presets exercised.
+- All 10 semantic RGB roles verified.
+- All 5 status levels exercised.
+- Both animation demonstrations completed.
+
+### Native CLI and pseudo-terminal verification
+
+| Category | Passing checks |
+| --- | ---: |
+| Automatic active-theme resolution | 1 |
+| Installed theme RGB and reset sequences | 11 |
+| Semantic RGB color roles | 10 |
+| ANSI precedence and terminal output behavior | 6 |
+| Theme inspection option conflicts | 8 |
+| Invalid explicit selections | 3 |
+| Isolated XDG runtime behavior | 5 |
+| Total | 44 |
+
+Pseudo-terminal checks verified actual emitted RGB foreground
+sequences and terminal reset bytes.
+
+These checks do not independently establish physical display
+color fidelity or automatic truecolor capability negotiation.
+
+The initial supplemental harness incorrectly expected 45 checks.
+All 44 implemented functional checks passed. The accounting was
+corrected and a separate postflight verified runtime and repository
+preservation. No implementation correction was required.
+
+### Bash and Zsh interoperability
+
+Qualified native shells:
+
+- GNU Bash 5.3.15.
+- Zsh 5.9.2.
+
+Each shell passed 13 checks covering:
+
+- Absolute invocation outside the repository.
+- Automatic theme discovery.
+- Quoted text arguments.
+- File paths containing spaces.
+- UTF-8 file and Unicode preservation.
+- Redirected output without ANSI sequences.
+- Redirected animation bypass.
+- Failure-label exit status semantics.
+- Invalid theme exit status propagation.
+- CLI conflict exit status propagation.
+- Command substitution.
+- Static 66-column MOTD presentation.
+- Pipeline interoperability.
+
+Shell qualification used profile-independent invocations.
+
+Actual interactive shell startup and installed MOTD integration
+are outside M5 and remain subsequent work.
+
+### Runtime and repository preservation
+
+- Windows: 13 inspected ThemeEngine runtime files preserved.
+- Linux: 14 inspected ThemeEngine runtime files preserved.
+- Both active system theme selections preserved.
+- Both native regression environments retained the same candidate.
+- No third-party Python dependencies introduced.
+- No production MOTD or shell startup changes performed.
+- Forgejo development branch synchronized at the qualified candidate.
+- Local main branches preserved.
+
+### Qualification boundaries
+
+M5 establishes native Windows AMD64 and Linux ARM64 compatibility
+for the tested implementation and environments.
+
+Python 3.10 remains the proposed minimum rather than an independently
+qualified interpreter version.
+
+Other operating systems, processor architectures and interpreter
+versions are not implied to be qualified.
+
+Automatic truecolor negotiation, external preset definitions
+and installed operating-system MOTD integration remain outside
+the v0.4.0 qualification scope.
