@@ -17,6 +17,9 @@ from presentation import (
     DEFAULT_DELAY,
     DEFAULT_PADDING,
     EFFECTS,
+    STATUS_COLORS,
+    STATUS_LEVELS,
+    format_status,
     frame,
     present,
 )
@@ -484,8 +487,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--color",
         choices=COLORS,
-        default="none",
-        help="ANSI text color (default: none)",
+        default=None,
+        help="ANSI text color (default: none; automatic for status)",
     )
 
     parser.add_argument(
@@ -500,6 +503,24 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=DEFAULT_PADDING,
         help="Horizontal border padding (default: 2)",
+    )
+
+    parser.add_argument(
+        "--status",
+        choices=STATUS_LEVELS,
+        help="Render an ordinary status message instead of typography",
+    )
+
+    parser.add_argument(
+        "--timestamp",
+        action="store_true",
+        help="Include a local timestamp in status output",
+    )
+
+    parser.add_argument(
+        "--utc",
+        action="store_true",
+        help="Include a UTC timestamp in status output",
     )
 
     parser.add_argument("--list-fonts", action="store_true")
@@ -519,6 +540,44 @@ def main(argv: list[str] | None = None) -> int:
             text = args.text
         else:
             parser.error("Specify --text or --file")
+
+        if args.status is None and (args.timestamp or args.utc):
+            raise ValueError(
+                "Timestamp options require --status"
+            )
+
+        if args.status is not None:
+            if args.border != "none":
+                raise ValueError(
+                    "Decorative borders are not supported in status mode"
+                )
+
+            if args.padding < 0:
+                raise ValueError(
+                    "Padding must be a nonnegative integer"
+                )
+
+            result = format_status(
+                text,
+                level=args.status,
+                timestamp=args.timestamp,
+                utc=args.utc,
+            )
+
+            status_color = (
+                args.color
+                if args.color is not None
+                else STATUS_COLORS[args.status]
+            )
+
+            present(
+                result,
+                effect=args.effect,
+                delay=args.delay,
+                color=status_color,
+            )
+
+            return 0
 
         if args.font not in fonts:
             raise ValueError(f"Font unavailable: {args.font}")
@@ -566,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
             result,
             effect=args.effect,
             delay=args.delay,
-            color=args.color,
+            color=args.color if args.color is not None else "none",
         )
         return 0
 

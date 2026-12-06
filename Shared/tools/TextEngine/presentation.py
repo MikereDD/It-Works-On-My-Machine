@@ -6,6 +6,7 @@ import math
 import os
 import sys
 import time
+from datetime import datetime, timezone
 from typing import Callable, TextIO
 
 
@@ -100,6 +101,76 @@ def frame(
     )
 
     return "\n".join(framed)
+
+
+STATUS_LABELS = {
+    "info": "[INFO]",
+    "ok": "[ OK ]",
+    "warn": "[WARN]",
+    "fail": "[FAIL]",
+    "debug": "[DBUG]",
+}
+
+STATUS_LEVELS = tuple(STATUS_LABELS)
+
+STATUS_COLORS = {
+    "info": "cyan",
+    "ok": "green",
+    "warn": "yellow",
+    "fail": "red",
+    "debug": "magenta",
+}
+
+
+def format_status(
+    message: str,
+    *,
+    level: str = "info",
+    timestamp: bool = False,
+    utc: bool = False,
+    now: datetime | None = None,
+) -> str:
+    """Format a status message without terminal escape sequences."""
+
+    if level not in STATUS_LEVELS:
+        raise ValueError(f"Unsupported status level: {level}")
+
+    prefix = STATUS_LABELS[level]
+
+    if timestamp or utc:
+        current = now
+
+        if current is None:
+            current = datetime.now().astimezone()
+
+        if utc:
+            current = current.astimezone(timezone.utc)
+
+        stamp = current.strftime("%Y-%m-%d %H:%M:%S")
+
+        if utc:
+            stamp += " UTC"
+
+        prefix = f"[{stamp}] {prefix}"
+
+    message = message.replace("\r\n", "\n").replace("\r", "\n")
+
+    # Preserve tabs and normalized line breaks while making
+    # other C0, DEL and C1 control characters visible.
+    message = "".join(
+        f"\\x{ord(character):02x}"
+        if (
+            ord(character) < 32
+            and character not in "\t\n"
+        ) or 0x7f <= ord(character) <= 0x9f
+        else character
+        for character in message
+    )
+
+    return "\n".join(
+        f"{prefix} {line}" if line else prefix
+        for line in message.split("\n")
+    )
 
 
 def color_enabled(

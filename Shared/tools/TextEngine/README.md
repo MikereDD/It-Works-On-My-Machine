@@ -33,6 +33,10 @@ ordinary text into large terminal artwork.
 - Four decorative border styles.
 - Configurable horizontal border padding.
 - Width-aware border alignment and wrapping.
+- Five semantic status-message levels.
+- Optional local and UTC timestamps.
+- Automatic status colors with explicit overrides.
+- Visible escaping of embedded terminal control characters.
 - Plain, static output when redirected.
 - No third-party Python dependencies.
 
@@ -127,6 +131,63 @@ Examples:
     python -X utf8 textengine.py --text "WELCOME" --border rounded --align center --width 60
     python -X utf8 textengine.py --text "ONLINE" --border single --color green --effect rows
 
+## Status messages
+
+The `--status` option renders ordinary text instead
+of large typography.
+
+Supported status levels:
+
+| Level | Label | Default color |
+| --- | --- | --- |
+| info | [INFO] | Cyan |
+| ok | [ OK ] | Green |
+| warn | [WARN] | Yellow |
+| fail | [FAIL] | Red |
+| debug | [DBUG] | Magenta |
+
+Use `--timestamp` to include the local date and time.
+Use `--utc` to include a UTC timestamp.
+
+UTC implies timestamp output. Both timestamp options
+require status mode.
+
+Status messages preserve letter case, Unicode,
+internal spacing and multiline content.
+
+Each line receives its own status prefix. Multiline
+messages share a consistent timestamp.
+
+Status colors are selected automatically unless
+explicitly overridden with `--color`.
+Use `--color none` to disable color.
+
+Redirected output remains static and uncolored.
+The existing NO_COLOR and TERM=dumb behavior applies.
+
+Status mode supports direct text, UTF-8 files and
+presentation effects. Decorative borders are not
+supported. Typography-specific formatting options
+are not applied in status mode.
+
+Embedded C0, DEL and C1 control characters are
+escaped as visible hexadecimal text, except for
+tabs and normalized line breaks.
+
+This is not comprehensive Unicode sanitization.
+
+The fail status is a presentation label and does
+not independently set a nonzero process exit code.
+
+Examples:
+
+    python textengine.py --text "System ready" --status ok
+    python textengine.py --text "Initializing" --status info --timestamp
+    python textengine.py --text "UTC verification" --status info --utc
+    python textengine.py --text "Warning" --status warn --color magenta
+    python textengine.py --text "Ready" --status ok --color none
+    python textengine.py --file examples/message.txt --status info
+
 ## Font definitions
 
 Fonts are automatically discovered in the fonts directory.
@@ -166,11 +227,11 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Current Windows AMD64 regression: 143 passing tests.
+Current Windows AMD64 regression: 192 passing tests.
 
 Previous native Linux ARM64 regression: 107 passing tests.
-Native Linux validation of the decorative border milestone
-remains pending.
+Native Linux validation of the decorative border and
+status-message milestones remains pending.
 
 ## Current limitations
 
