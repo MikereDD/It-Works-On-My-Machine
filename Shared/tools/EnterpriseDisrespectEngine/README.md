@@ -29,13 +29,20 @@ privileges or modify persistent theme settings.
 ## Requirements
 
 - Intended Python compatibility: 3.11 or newer.
-  Python 3.11 and 3.12 have not been independently qualified.
+  M8.2A exercised 45 focused Windows lifecycle/capture/encoding checks on each
+  of Python 3.11.15, 3.12.9 and 3.14.9; these are not complete older-version
+  qualification or independent remediation acceptance.
 - PowerShell for the Windows launcher.
 - Bash for the Linux launcher.
 - The sibling TextEngine v0.4.0 runtime.
 
-Native qualification was performed using Python 3.13.14 on
-Windows AMD64 and Python 3.14.7 on Linux ARM64.
+The retained M8.2A complete Windows AMD64 qualification used Python
+3.13.14 and passed 192 EDE tests. The current inventory contains 196
+identities, including four additional teardown regressions.
+
+M8.2D adds focused Windows and native Linux ARM64 qualification, using
+Python 3.13.14 and 3.14.7 respectively. Complete final-candidate regression
+remains pending. See [qualification scope](QUALIFICATION.md#current-remediation-qualification).
 
 No third-party Python packages are required.
 
@@ -207,25 +214,55 @@ otherwise requiring color suppression.
 
 ## Cancellation
 
-Press Ctrl+C during an active presentation.
-
-EDE is designed to stop the sequence, clean up its active
-renderer and report:
+Press Ctrl+C during an active presentation. Handled application
+cancellation reports:
 
     EDE cancelled.
 
-The application cancellation exit status is intended to be 130.
+and returns status 130. In the uncommitted remediation candidate, main-thread
+SIGINT/SIGBREAK requests are recording-only during renderer creation,
+owned-child waits, cleanup and terminal recovery. Cancellation is raised at
+safe checkpoints before creation and after a normal `Popen` handle is owned,
+not asynchronously across the critical handle-transfer boundary.
 
-Linux PTY qualification verified exit status 130, terminal
-color restoration, renderer cleanup and successful recovery.
+During teardown, selected interrupted handler restorations receive bounded
+retries, and remaining saved handlers receive independent restoration
+attempts. An existing primary exception is preserved. A pending cancellation
+at the qualified completion boundary does not silently return success.
+Restoration refusal is surfaced or recorded, not treated as successful.
 
-Windows physical Ctrl+C qualification verified interruption,
-the cancellation diagnostic, shell survival and recovery.
-PowerShell reported a subsequent LASTEXITCODE of zero;
-the actual Python process exit status was not independently
-verified in that physical-interruption session.
+Delivery allows a brief bounded cooperative opportunity before forcing an
+owned child to stop. Captured preflights may stop immediately. Reaping uses
+a monotonic cleanup budget, and captured stdout/stderr receive independent
+cleanup attempts. Primary exceptions remain primary; secondary failures are
+retained as exception notes. Capture-error wrappers can retain those notes
+only on their causes, so some secondary details may be absent from CLI output.
 
-See QUALIFICATION.md for the precise validation scope.
+The parent attempts foreground recovery after interrupted/error delivery only
+for color-eligible TTY output. Redirected output, explicit color none,
+nonempty NO_COLOR and TERM=dumb do not emit recovery ANSI. EDE configuration
+itself suppresses color whenever NO_COLOR is present. Stream recovery failure
+does not replace the primary cancellation. These are best-effort bounded
+operations, not hard real-time guarantees for arbitrary OS or stream methods.
+
+The supported constructor must return its process handle or fail without
+concealing a started child. Arbitrary constructors that hide started handles,
+hostile cross-thread exception injection and competing signal-handler mutation
+are not recovery promises. Production Windows code does not broadcast console
+events to unrelated processes.
+
+M8.2A and M8.2D controlled Windows private-console CTRL_BREAK checks
+observed status 130 and owned-child reaping. They are not physical Ctrl+C.
+M8.2D native Linux qualification exercised real POSIX cooperative SIGINT
+and forced owned-child termination using controlled subprocess fixtures.
+
+Historical M7 Linux PTY results apply to the earlier implementation.
+Historical Windows physical Ctrl+C observed interruption, a diagnostic,
+shell survival and recovery; subsequent PowerShell LASTEXITCODE was zero,
+but the Python process status remains independently unmeasured.
+
+See [qualification and limitations](QUALIFICATION.md#current-remediation-qualification).
+Final independent findings closure remains pending.
 
 ## Exit behavior
 
@@ -260,12 +297,38 @@ From the repository root:
 Set PYTHONDONTWRITEBYTECODE=1 when qualifying source
 preservation across subprocess-based tests.
 
-The full Windows suite contains 161 EDE tests.
-Linux skips 18 Windows-specific EDE tests.
+The current Windows EDE inventory contains 196 tests: 161 historical
+identities, 31 M8.2A additions and four M8.2D teardown additions.
+
+M8.2A retained 192/192 EDE and 408/408 TextEngine passes on Python
+3.13.14, totaling 600 primary complete Windows suite executions.
+M8.2D retained focused Windows and native Linux lifecycle qualification.
+Overlapping checks are reported separately, never added to that total.
+The final complete 196-test Windows suite remains pending.
+
+Standalone TextEngine on legacy Windows requires UTF-8 stdio for Unicode
+artwork/help; use `python -X utf8` for its command above or provide UTF-8 stdio
+in the child environment. The retained final TextEngine suite used UTF-8 stdio
+with PYTHONUTF8=0; EDE's suite retained cp1252/ASCII transport coverage through
+its own UTF-8 handling. The initial failed TextEngine cp1252-stdio execution
+and its transport attribution remain in the qualification record.
+
+Historical M7 Linux qualification skipped 18 Windows-specific EDE tests.
+That historical skip count must not be projected onto the current suite.
+M8.2D passed 68 selected native Linux lifecycle tests with no skips;
+complete Linux discovery remains pending.
+
+M8.2B and M8.2D.6 use static documentation validation and retained evidence,
+with no additional application regression execution.
 
 ## Development status
 
-This is a Forgejo development milestone, not a public release.
+This is an uncommitted remediation candidate on a Forgejo-oriented development
+branch, not a public release, merge authorization or production deployment.
+M8.2C independent review returned FAIL; subsequent M8.2D coordinator-led
+qualification verified the corrected lifecycle implementation and portable
+fixtures. Final independent findings closure and integrated regression
+remain pending.
 
 See CHANGELOG.md and QUALIFICATION.md for implementation
 history, validated behavior and remaining limitations.

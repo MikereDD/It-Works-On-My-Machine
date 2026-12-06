@@ -369,6 +369,12 @@ class PreparedRenderer:
         self.renderer.render(arguments)
 
 
+def report_cleanup_notes(error: BaseException) -> None:
+    """Do not hide secondary recovery failures behind the primary status."""
+    for note in getattr(error, "__notes__", ()):
+        print(note, file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
 
     args = build_parser().parse_args(argv)
@@ -449,6 +455,7 @@ def main(argv: list[str] | None = None) -> int:
 
     except RendererError as error:
         print(f"EDE renderer: {error}", file=sys.stderr)
+        report_cleanup_notes(error)
 
         code = error.returncode
 
@@ -458,12 +465,14 @@ def main(argv: list[str] | None = None) -> int:
             else 1
         )
 
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as error:
         print("\nEDE cancelled.", file=sys.stderr)
+        report_cleanup_notes(error)
         return 130
 
     except (OSError, UnicodeError) as error:
         print(f"EDE output: {error}", file=sys.stderr)
+        report_cleanup_notes(error)
         return 1
 
 
@@ -496,7 +505,8 @@ if __name__ == "__main__":
 
     try:
         raise SystemExit(main())
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as error:
+        report_cleanup_notes(error)
         print(
             "EDE cancelled.",
             file=sys.stderr,

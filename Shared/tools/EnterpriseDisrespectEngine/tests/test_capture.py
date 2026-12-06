@@ -137,9 +137,9 @@ class CaptureTests(unittest.TestCase):
 
         process.kill.assert_called_once_with()
 
-        process.wait.assert_called_once_with(
-            timeout=5
-        )
+        process.wait.assert_called_once()
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.subprocess.Popen")
     def test_capture_interrupt_does_not_kill_exited_process(
@@ -161,9 +161,9 @@ class CaptureTests(unittest.TestCase):
 
         process.kill.assert_not_called()
 
-        process.wait.assert_called_once_with(
-            timeout=5
-        )
+        process.wait.assert_called_once()
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.time.monotonic")
     @patch("renderer.subprocess.Popen")
@@ -188,6 +188,8 @@ class CaptureTests(unittest.TestCase):
             0.0,
             0.0,
             5.1,
+            5.1,  # separate monotonic cleanup budget starts here
+            5.1,
         ]
 
         with self.assertRaises(
@@ -206,9 +208,9 @@ class CaptureTests(unittest.TestCase):
 
         process.kill.assert_called_once_with()
 
-        process.wait.assert_called_once_with(
-            timeout=5
-        )
+        process.wait.assert_called_once()
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.subprocess.Popen")
     def test_capture_spawn_failure_propagates(self, popen):

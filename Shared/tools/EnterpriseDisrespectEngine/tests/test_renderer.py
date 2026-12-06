@@ -270,6 +270,7 @@ class RendererContractTests(unittest.TestCase):
 
         process.wait.side_effect = [
             KeyboardInterrupt,
+            subprocess.TimeoutExpired(cmd=["fixture"], timeout=0.2),
             130,
         ]
 
@@ -280,12 +281,11 @@ class RendererContractTests(unittest.TestCase):
 
         self.assertEqual(
             process.wait.call_count,
-            2,
+            3,
         )
 
-        process.wait.assert_called_with(
-            timeout=5
-        )
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.subprocess.Popen")
     def test_exited_renderer_not_killed_on_interrupt(self, popen):
@@ -304,9 +304,8 @@ class RendererContractTests(unittest.TestCase):
 
         process.kill.assert_not_called()
 
-        process.wait.assert_called_with(
-            timeout=5
-        )
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.subprocess.Popen")
     def test_interrupt_after_poll_timeout(self, popen):
@@ -321,6 +320,7 @@ class RendererContractTests(unittest.TestCase):
                 timeout=0.1,
             ),
             KeyboardInterrupt,
+            subprocess.TimeoutExpired(cmd=["fixture"], timeout=0.2),
             130,
         ]
 
@@ -331,12 +331,11 @@ class RendererContractTests(unittest.TestCase):
 
         self.assertEqual(
             process.wait.call_count,
-            3,
+            4,
         )
 
-        process.wait.assert_called_with(
-            timeout=5
-        )
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
     @patch("renderer.subprocess.Popen")
     def test_failed_delivery_does_not_kill_exited_process(self, popen):

@@ -4,7 +4,11 @@
 
 Target version: 3.0.0
 
-Status: M7 implemented; qualification scope recorded in QUALIFICATION.md
+Status: M7 implemented; uncommitted M8.2A through M8.2D lifecycle
+remediation has retained Windows and native Linux qualification.
+M8.2B and M8.2D.6 reconcile documentation.
+Independent final findings closure and integration remain pending;
+see [qualification](QUALIFICATION.md#current-remediation-qualification).
 
 Foundation: TextEngine v0.4.0
 
@@ -149,6 +153,64 @@ A successful humorous presentation returns exit status 0.
 A fictional FAIL status message does not represent a real
 application failure.
 
+## Current cancellation lifecycle
+
+The uncommitted remediation baseline is
+`1cb02839dc203b79684b2af1a1b779bb29128ac5` on
+`fix/ede-cancellation-lifecycle`; no new implementation commit is asserted.
+
+During main-thread renderer operations, temporary SIGINT/SIGBREAK handlers
+record requests instead of raising asynchronously. Lifecycle phases explicitly
+distinguish creating, owned/running, cleaning and released. Check cancellation
+before creation, immediately after a normal Popen handle is recorded, and
+between bounded capture/delivery polls. Keep recording-only handlers through
+cleanup/recovery, then restore the previous handlers. Restoration interrupted
+by KeyboardInterrupt is retried up to three attempts per saved handler.
+Failure of one restoration does not abandon the other saved handlers.
+An existing primary exception remains primary, with secondary restoration
+failures recorded as notes. Without a primary exception, restoration failure
+or pending cancellation is propagated rather than silently reporting success.
+A refused restoration is not a successful restoration.
+Worker-thread calls do not gain a claim of cross-thread signal control.
+
+The supported constructor returns its handle or fails without concealing a
+started process. Moving a try block alone is not the ownership protocol.
+Arbitrary hidden-handle constructors, hostile asynchronous exception injection
+and native calls that never return are outside the supported guarantee.
+
+Capture retains its overall deadline and short polls. Delivery has a brief
+cooperative opportunity (0.2 seconds) inside a separate nominal five-second
+monotonic reaping budget, then may force termination of the owned process.
+On POSIX the cooperative request targets only that PID. Windows production
+code allows foreground delivery to reach the child but does not broadcast
+console events or silently change its process-group semantics.
+
+Child termination/reaping and captured stdout/stderr closure are independent
+cleanup attempts with finite retries. Failure of one must not skip attempts
+on the others. The primary exception is re-raised with secondary failure notes;
+this is not a hard real-time bound on arbitrary blocking OS/stream methods.
+
+After interrupted/error delivery, the parent attempts a reset only when
+EDE-generated arguments permit color, stdout is a TTY, NO_COLOR is absent or
+empty, and TERM is not dumb. Nonempty NO_COLOR, explicit color none, non-TTY
+output or TERM=dumb prohibit recovery ANSI. EDE's configuration layer additionally disables color for any
+present NO_COLOR value. Recovery write/flush failure preserves the primary
+outcome and records a secondary note.
+
+Remaining diagnostic limitation: capture wrappers in verify_version()/probe()
+retain cleanup notes on their chained cause but may not copy them to the
+wrapper printed by the CLI. Primary failure/status preservation is unaffected.
+
+The current EDE inventory contains 196 identities: 161 historical cases,
+31 M8.2A lifecycle additions and four M8.2D teardown additions.
+The retained complete Windows execution of 192 cases belongs to M8.2A.
+M8.2D adds focused Windows and native Linux lifecycle qualification,
+including an unchanged independent strict replay and portable fixture
+corrections. The final complete 196-case Windows suite has not yet run.
+Native private-console CTRL_BREAK receipts are distinct from physical Ctrl+C.
+See [QUALIFICATION.md](QUALIFICATION.md#current-remediation-qualification)
+for evidence, failed attempts, acceptance boundaries and remaining limitations.
+
 ## Qualification requirements
 
 - Native Windows AMD64 testing.
@@ -178,7 +240,7 @@ application failure.
 - M7.7: Native cross-platform acceptance.
 - M7.8: Documentation and synchronization.
 
-## Baseline
+## Historical M7 baseline
 
 Branch: feat/enterprise-disrespect-engine
 

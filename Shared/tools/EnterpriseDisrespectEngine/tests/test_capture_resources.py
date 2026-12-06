@@ -158,9 +158,9 @@ class CaptureResourceTests(unittest.TestCase):
 
         process.kill.assert_called_once_with()
 
-        process.wait.assert_called_once_with(
-            timeout=5
-        )
+        process.wait.assert_called_once()
+        self.assertGreater(process.wait.call_args.kwargs["timeout"], 0)
+        self.assertLessEqual(process.wait.call_args.kwargs["timeout"], 5)
 
         process.stdout.close.assert_called_once_with()
         process.stderr.close.assert_called_once_with()

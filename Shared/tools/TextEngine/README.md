@@ -53,10 +53,37 @@ ordinary text into large terminal artwork.
 
 Python 3.10 or newer (proposed minimum).
 
-Development validation:
+Verified environments and compatibility scope:
 
-- NETZACH: Windows, Python 3.13.14, AMD64.
-- ARAKIEL: Arch Linux ARM, Python 3.14.7, aarch64 (native ARM64, 64-bit).
+- Current M8.2A full Windows AMD64 TextEngine suite: Python 3.13.14,
+  408/408 tests. The implementation is unchanged by the EDE lifecycle remediation.
+- Historical M5 qualification: Windows AMD64 Python 3.13.14 and
+  Arch Linux ARM Python 3.14.7 (aarch64), using the then-current 403-test suite.
+- Python 3.10 remains a proposed minimum, not an independently qualified version.
+  M8.2A's Python 3.11.15, 3.12.9 and 3.14.9 checks were focused EDE
+  lifecycle/capture/encoding checks, not complete TextEngine qualification.
+
+See [current qualification](../EnterpriseDisrespectEngine/QUALIFICATION.md#current-remediation-qualification)
+for retained evidence and limits; M8.2A did not perform fresh Linux-native qualification.
+
+### Windows Unicode transport
+
+Standalone TextEngine needs Unicode-capable stdout for compact artwork,
+Unicode borders/ink/status text and help containing Unicode option values.
+On legacy Windows stdio, use `python -X utf8` in place of `python` in the
+examples below, including when redirecting Unicode output. For example:
+
+    python -X utf8 textengine.py --help
+    python -X utf8 textengine.py --text "READY" --font compact
+
+UTF-8 stdio can also be supplied through the child process's
+`PYTHONIOENCODING=utf-8`. Redirected output is static and uncolored, not
+necessarily ASCII. Disabling interpreter UTF-8 mode (`PYTHONUTF8=0`) is distinct
+from choosing a UTF-8 stdio transport. The current 408-test Windows pass used
+UTF-8 stdio with interpreter UTF-8 mode disabled and preferred encoding cp1252.
+The initial forced-cp1252-stdio failure is retained in the linked qualification
+record. EDE provides its own UTF-8 output/child transport; standalone TextEngine
+does not inherit that guarantee merely by sharing the repository.
 
 ## Font collection
 
@@ -302,14 +329,19 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Current native regression qualification:
+Current retained Windows regression qualification (M8.2A):
 
-- Windows AMD64: 403 passing tests.
-- Linux ARM64: 403 passing tests.
-- Zero failures, errors or skipped tests.
+- Windows AMD64, Python 3.13.14: 408/408 tests, zero failures, errors or skips.
+- The 408-test suite includes the five CLI cancellation-boundary tests added
+  after the historical 403-test M4/M5 milestone; the compatibility version is unchanged.
+- The command above requires UTF-8 stdio for the standalone renderer on legacy
+  Windows, as described under Windows Unicode transport.
 
-See the M5 cross-platform qualification section for
-supplemental CLI, PTY and shell interoperability results.
+The M4/M5 counts and native Linux results below are historical qualification
+records for their named implementations, not fresh M8.2A Linux results.
+See [EDE qualification](../EnterpriseDisrespectEngine/QUALIFICATION.md#current-remediation-qualification)
+for current retained executions and the initially unsuccessful transport run.
+No application regression was rerun for the M8.2B documentation-only changes.
 
 ## Current limitations
 
@@ -317,13 +349,26 @@ supplemental CLI, PTY and shell interoperability results.
 - Unsupported Unicode characters use the fallback glyph.
 - Unicode artwork requires compatible terminal encoding.
 - Full Unicode display-width handling is not implemented.
-- ThemeEngine and SSH MOTD integration are not yet enabled.
+- Runtime/theme installation and production shell deployment are separate from repository integration.
 
-## Roadmap
+## Implemented integrations and deployment boundary
 
-- ThemeEngine integration.
-- Optional SSH MOTD integration.
-- Enterprise Disrespect presentation mode.
+- ThemeEngine integration is implemented as optional, read-only installed
+  configuration discovery and semantic color resolution; see the section below.
+- The repository's [ARAKIEL MOTD renderer](../../../Arakiel/lib/motd.sh) implements
+  the TextEngine welcome-banner integration. It resolves a separately installed
+  `$HOME/.local/share/typezero/textengine` runtime using `/usr/bin/python3`,
+  validates bounded captured output, and falls back to its original heading
+  when the runtime is unavailable or invalid. It is not a checkout-relative installer.
+- [Enterprise Disrespect Engine](../EnterpriseDisrespectEngine/README.md) is an
+  implemented standalone consumer of TextEngine, not a future presentation mode.
+
+Checking out or integrating this repository does not install TextEngine, change
+shell startup files, activate themes, or deploy the MOTD. Those are separately
+controlled operations. The `motd` preset alone never installs a login message.
+M8.2A and M8.2B performed no production installation or configuration changes.
+External preset files, true lowercase glyphs and general Unicode display-width
+handling remain limitations; implemented integrations are no longer roadmap items.
 
 ## Origin
 
@@ -339,7 +384,7 @@ and terminal presentation engine.
 
 Apache License 2.0, under the parent IWOMM repository.
 
-## v0.3.0 milestone
+## v0.3.0 milestone (historical M3)
 
 TextEngine now provides a reusable terminal typography
 and presentation engine.
@@ -724,7 +769,7 @@ Semantic RGB requires a truecolor-capable terminal.
 Automatic truecolor capability negotiation is not
 implemented. Standalone ANSI fallback remains available.
 
-### M4 qualification
+### M4 qualification (historical)
 
 Native Windows AMD64 qualification used Python 3.13.
 
@@ -772,9 +817,10 @@ The ThemeEngine integration milestone does not include:
 - Operating-system MOTD installation.
 - Automatic truecolor capability negotiation.
 
-These capabilities remain outside the current milestone.
+These capabilities were outside the M4 ThemeEngine qualification scope.
+Later repository-side consumers do not turn TextEngine into a system installer.
 
-## v0.4.0 milestone
+## v0.4.0 milestone (historical M4/M5 checkpoint)
 
 ThemeEngine integration extends TextEngine with optional
 semantic RGB terminal presentation.
@@ -807,17 +853,17 @@ Qualification:
 - All 13 inspected runtime files preserved.
 - No new third-party dependencies.
 
-The v0.4.0 milestone is a cross-platform qualified
-development checkpoint on the Forgejo development branch.
+At the historical v0.4.0 M4/M5 checkpoint, the Forgejo development
+candidate had completed native Windows and Linux ARM64 qualification.
 
-Native Linux ARM64 qualification is complete.
-
-Operating-system MOTD integration and Enterprise
-Disrespect Engine integration remain subsequent milestones.
+MOTD and Enterprise Disrespect Engine integration were subsequent milestones
+at that checkpoint and have since been implemented as repository consumers;
+see Implemented integrations and deployment boundary above. Their presence
+does not imply installation, deployment or qualification of later changes on Linux.
 
 Automatic truecolor capability negotiation is not included.
 
-## M5 cross-platform qualification
+## M5 cross-platform qualification (historical)
 
 Qualification completed against the exact v0.4.0 implementation:
 
@@ -848,8 +894,8 @@ without platform-specific source modifications.
 | Zsh interoperability | 13/13 |
 | Total successful qualification executions | 898/898 |
 
-The permanent automated regression suite contains 403 tests.
-It was executed independently on both native platforms.
+At M5, the permanent automated regression suite contained 403 tests.
+That historical suite was executed independently on both native platforms.
 
 The combined accounting includes 806 successful automated
 test executions and 92 successful supplemental checks.
@@ -921,8 +967,9 @@ Each shell passed 13 checks covering:
 
 Shell qualification used profile-independent invocations.
 
-Actual interactive shell startup and installed MOTD integration
-are outside M5 and remain subsequent work.
+Actual interactive shell startup and installed MOTD integration were
+outside M5. The later repository MOTD consumer is implemented, but these
+historical interoperability results do not qualify a subsequent deployment.
 
 ### Runtime and repository preservation
 
