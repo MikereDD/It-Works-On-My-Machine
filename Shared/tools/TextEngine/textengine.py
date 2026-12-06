@@ -11,6 +11,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from configuration import VALID_INK
 from presentation import (
     BORDERS,
     COLORS,
@@ -24,12 +25,15 @@ from presentation import (
     present,
 )
 
+from presets import list_presets, resolve_preset
+
+
 VERSION = "0.2.0"
 ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "fonts"
 
 Glyph = tuple[str, ...]
-VALID_INK = {"#", "*", "@", "+", "\u2588"}
+
 
 
 class Font(dict[str, Glyph]):
@@ -449,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
 
     parser.add_argument(
         "--font",
-        default="block",
+        default=None,
         choices=sorted(fonts),
     )
 
@@ -462,26 +466,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--align",
         choices=["left", "center", "right"],
-        default="left",
+        default=None,
     )
 
     parser.add_argument(
         "--ink",
         choices=sorted(VALID_INK),
-        default="#",
+        default=None,
     )
 
     parser.add_argument(
         "--effect",
         choices=EFFECTS,
-        default="static",
+        default=None,
         help="Presentation effect (default: static)",
     )
 
     parser.add_argument(
         "--delay",
         type=float,
-        default=DEFAULT_DELAY,
+        default=None,
         help="Animation delay in seconds (default: 0.05)",
     )
     parser.add_argument(
@@ -494,14 +498,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--border",
         choices=BORDERS,
-        default="none",
+        default=None,
         help="Decorative border (default: none)",
     )
 
     parser.add_argument(
         "--padding",
         type=int,
-        default=DEFAULT_PADDING,
+        default=None,
         help="Horizontal border padding (default: 2)",
     )
 
@@ -523,10 +527,27 @@ def main(argv: list[str] | None = None) -> int:
         help="Include a UTC timestamp in status output",
     )
 
+    parser.add_argument(
+        "--preset",
+        choices=list_presets(),
+        help="Apply a named typography presentation preset",
+    )
+
+    parser.add_argument(
+        "--list-presets",
+        action="store_true",
+        help="List available presentation presets",
+    )
+
     parser.add_argument("--list-fonts", action="store_true")
     parser.add_argument("--version", action="version", version=VERSION)
 
     args = parser.parse_args(argv)
+
+    if args.list_presets:
+        for name in list_presets():
+            print(name)
+        return 0
 
     if args.list_fonts:
         for name in sorted(fonts):
@@ -540,6 +561,52 @@ def main(argv: list[str] | None = None) -> int:
             text = args.text
         else:
             parser.error("Specify --text or --file")
+
+        if args.status is not None and args.preset is not None:
+            raise ValueError(
+                "Cannot combine --status with --preset"
+            )
+
+        if args.status is None:
+            keys = (
+                "font",
+                "border",
+                "color",
+                "align",
+                "effect",
+                "delay",
+                "padding",
+                "ink",
+            )
+
+            overrides = {
+                key: getattr(args, key)
+                for key in keys
+            }
+
+            configuration = resolve_preset(
+                args.preset or "plain",
+                overrides,
+                fonts=fonts,
+            )
+
+            for key, value in configuration.items():
+                setattr(args, key, value)
+
+        else:
+            # Status mode retains the original presentation
+            # defaults without replacing automatic colors.
+            if args.border is None:
+                args.border = "none"
+
+            if args.effect is None:
+                args.effect = "static"
+
+            if args.delay is None:
+                args.delay = DEFAULT_DELAY
+
+            if args.padding is None:
+                args.padding = DEFAULT_PADDING
 
         if args.status is None and (args.timestamp or args.utc):
             raise ValueError(

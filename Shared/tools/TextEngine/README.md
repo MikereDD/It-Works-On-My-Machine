@@ -37,6 +37,9 @@ ordinary text into large terminal artwork.
 - Optional local and UTC timestamps.
 - Automatic status colors with explicit overrides.
 - Visible escaping of embedded terminal control characters.
+- Eight reusable presentation presets.
+- Explicit command-line overrides of preset settings.
+- Shared immutable ink configuration.
 - Plain, static output when redirected.
 - No third-party Python dependencies.
 
@@ -188,6 +191,72 @@ Examples:
     python textengine.py --text "Ready" --status ok --color none
     python textengine.py --file examples/message.txt --status info
 
+## Presentation presets
+
+Use `--preset NAME` to select a complete typography
+presentation configuration.
+
+Use `--list-presets` to list the available presets.
+
+| Preset | Font | Border | Color | Alignment | Effect | Delay |
+| --- | --- | --- | --- | --- | --- | --- |
+| plain | block | none | none | left | static | 0.05 |
+| banner | compact | double | cyan | center | rows | 0.1 |
+| classic | classic | ascii | none | left | static | 0.05 |
+| success | compact | rounded | green | center | rows | 0.1 |
+| warning | compact | single | yellow | center | static | 0.05 |
+| error | classic | double | red | center | static | 0.05 |
+| dramatic | classic | double | magenta | center | typewriter | 0.025 |
+| motd | compact | single | cyan | center | static | 0 |
+
+All presets default to two columns of horizontal
+border padding and the standard hash ink character.
+
+Omitting `--preset` preserves the original
+typography defaults, equivalent to `--preset plain`.
+
+Configuration precedence:
+
+1. Original TextEngine defaults.
+2. Selected presentation preset.
+3. Explicit command-line arguments.
+
+Explicit command-line arguments always take
+precedence, regardless of argument order.
+
+Explicit `--color none`, `--border none`,
+`--delay 0` and `--padding 0` are valid overrides.
+
+Terminal width remains independent of presets.
+Use `--width` to override automatic detection.
+
+Presets support direct text and UTF-8 file input.
+Redirected output remains static and uncolored.
+
+Typography presets cannot be combined with
+`--status`. Status mode retains its independent
+semantic colors and presentation defaults.
+
+The motd preset uses static presentation with
+zero animation delay. It does not install or
+modify an operating system login message.
+
+Preset definitions currently reside in presets.py.
+External user-defined preset files are not yet
+supported.
+
+Examples:
+
+    python -X utf8 textengine.py --list-presets
+    python -X utf8 textengine.py --text "TYPEZERO" --preset banner
+    python -X utf8 textengine.py --text "ONLINE" --preset success
+    python -X utf8 textengine.py --text "WARNING" --preset warning
+    python -X utf8 textengine.py --text "ERROR" --preset error
+    python -X utf8 textengine.py --text "DENIED" --preset dramatic
+    python -X utf8 textengine.py --text "WELCOME" --preset motd
+    python -X utf8 textengine.py --text "CUSTOM" --preset banner --color red --border rounded
+    python -X utf8 textengine.py --text "READY" --preset dramatic --delay 0
+
 ## Font definitions
 
 Fonts are automatically discovered in the fonts directory.
@@ -227,11 +296,12 @@ Explicit blank lines are retained between text blocks.
 
     python -m unittest discover -s tests -p "test_*.py" -v
 
-Current Windows AMD64 regression: 192 passing tests.
+Current Windows AMD64 regression: 246 passing tests.
 
 Previous native Linux ARM64 regression: 107 passing tests.
-Native Linux validation of the decorative border and
-status-message milestones remains pending.
+Native Linux validation of the decorative border,
+status-message and presentation preset milestones
+remains pending.
 
 ## Current limitations
 
