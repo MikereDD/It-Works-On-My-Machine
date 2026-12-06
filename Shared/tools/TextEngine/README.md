@@ -7,7 +7,7 @@ ordinary text into large terminal artwork.
 
 ## Version
 
-0.2.0 - Extensible typography development milestone.
+0.3.0 - Terminal presentation development milestone.
 
 ## Features
 
@@ -330,3 +330,36 @@ and terminal presentation engine.
 ## License
 
 Apache License 2.0, under the parent IWOMM repository.
+
+## v0.3.0 milestone
+
+TextEngine now provides a reusable terminal typography
+and presentation engine.
+
+This milestone includes:
+
+- Static, row-reveal and typewriter presentation effects.
+- Configurable animation delays.
+- Seven standard ANSI colors and uncolored output.
+- Terminal-aware color and animation behavior.
+- Four decorative border styles.
+- Configurable border padding.
+- Width-aware alignment and text wrapping.
+- Five semantic status-message levels.
+- Local and UTC timestamps.
+- Automatic status colors with explicit overrides.
+- Visible escaping of embedded terminal control characters.
+- Eight reusable presentation presets.
+- Explicit command-line configuration overrides.
+- Shared immutable ink configuration.
+
+Qualification:
+
+- Windows AMD64: 246 passing regression tests.
+- Windows interactive terminal smoke tests passed.
+- Native Linux ARM64 qualification of v0.3.0 remains pending.
+- No third-party Python dependencies.
+
+ThemeEngine integration, external preset definitions
+and operating system MOTD integration are not part
+of this milestone.

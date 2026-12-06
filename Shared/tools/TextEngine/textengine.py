@@ -28,7 +28,7 @@ from presentation import (
 from presets import list_presets, resolve_preset
 
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 ROOT = Path(__file__).resolve().parent
 FONT_DIR = ROOT / "fonts"
 
