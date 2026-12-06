@@ -4,7 +4,7 @@
 
 Target version: 3.0.0
 
-Status: M7 design and implementation
+Status: M7 implemented; qualification scope recorded in QUALIFICATION.md
 
 Foundation: TextEngine v0.4.0
 
@@ -26,7 +26,8 @@ ThemeEngine owns terminal theme definitions and selection.
 
 - EDE is a separate consumer of TextEngine.
 - Do not duplicate typography or presentation algorithms.
-- Do not modify the existing TextEngine implementation.
+- Preserve the existing TextEngine implementation except for the
+  qualified CLI cancellation correction documented below.
 - Do not modify the deployed ARAKIEL MOTD.
 - Use only Python standard-library dependencies.
 - Do not require administrator privileges.
@@ -35,7 +36,7 @@ ThemeEngine owns terminal theme definitions and selection.
 - Do not modify persistent theme settings.
 - Do not terminate the invoking shell.
 
-## Planned modules
+## Implemented modules
 
 | Module | Responsibility |
 |---|---|
@@ -107,7 +108,7 @@ No output may imply that a real model was contacted,
 that an external assessment occurred or that a third
 party endorsed the displayed message.
 
-## Planned configuration
+## Application configuration
 
 - Presentation mode.
 - Custom final message.
@@ -190,3 +191,24 @@ ARAKIEL production MOTD: 3.1
 
 The existing production runtime is outside the scope
 of EDE implementation and testing.
+
+
+## Qualified implementation exception
+
+Native Linux cancellation qualification exposed an unhandled
+KeyboardInterrupt at the TextEngine CLI entry boundary.
+
+Commit 1e2cd80 introduced a narrowly scoped exception handler
+and five permanent CLI regression tests.
+
+The correction preserves the importable API, typography,
+presentation algorithms and TextEngine compatibility version.
+
+The separate TextEngine development branch and installed
+production runtime remain unchanged.
+
+This is the only TextEngine implementation exception within
+the EDE development milestone.
+
+See QUALIFICATION.md for the verified cancellation behavior
+and remaining Windows exit-status limitation.

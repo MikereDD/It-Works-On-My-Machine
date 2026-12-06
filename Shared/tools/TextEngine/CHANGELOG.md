@@ -1,5 +1,34 @@
 # TextEngine Changelog
 
+## Unreleased - EDE integration correction
+
+Compatibility version remains 0.4.0.
+
+### Fixed
+
+- Handle KeyboardInterrupt at the CLI entry boundary.
+- Return status 130 for handled CLI cancellation.
+- Avoid an unhandled cancellation traceback.
+- Add five permanent CLI entry-boundary regression tests.
+
+### Validation
+
+- Implementation commit: 1e2cd80.
+- Windows AMD64: 408/408 TextEngine regression tests.
+- Linux ARM64: 408/408 TextEngine regression tests.
+- Four standalone native cancellation scenarios passed.
+- Twelve integrated Linux EDE cancellation scenarios passed.
+- Windows physical colored-row interruption and recovery verified.
+- Windows physical cancellation process exit status remains unverified.
+
+### Scope
+
+- EDE feature-branch integration correction only.
+- No TextEngine version change or public release.
+- Separate TextEngine feature branch unchanged.
+- Installed ARAKIEL production runtime unchanged.
+- Historical v0.4.0 qualification record retained below.
+
 ## 0.4.0 - 2026-12-05
 
 ThemeEngine integration and cross-platform qualification.
